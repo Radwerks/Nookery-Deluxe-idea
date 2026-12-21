@@ -152,7 +152,7 @@
   "prelaunch.verification.success": "The selected disc image is valid.",
   "prelaunch.verification.title": "Verifying Disc Image",
   "prelaunch.verification.warning_title": "Disc Verification Warning",
-  "prelaunch.version": "Version",
+  "prelaunch.version": "Version:",
 
   "settings.audio.master_volume": "Master Volume",
   "settings.audio.master_volume_help": "Adjust volume.",

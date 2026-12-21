@@ -6,6 +6,11 @@ if (NOT CMAKE_BUILD_TYPE)
             "Build type options: Debug Release RelWithDebInfo MinSizeRel" FORCE)
 endif ()
 
+# Nookery Deluxe: show "Deluxe" as the version instead of one derived from git tags.
+if (NOT BOREALIS_APP_VERSION_OVERRIDE)
+    set(BOREALIS_APP_VERSION_OVERRIDE "Deluxe" CACHE STRING
+            "Override version string (skips git detection and format validation)" FORCE)
+endif ()
 include(extern/borealis/cmake/DetectVersion.cmake)
 borealis_detect_version()
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")

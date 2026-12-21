@@ -223,6 +223,12 @@ void begin_update_check() {
     if (!settings().backend.checkForUpdates.get() || sUpdateCheckTask || sUpdateCheckResult.has_value()) {
         return;
     }
+    // Nookery Deluxe: a version like "Deluxe" is not a release number, so there is nothing to compare
+    // with upstream Nookery's releases (which don't include Deluxe). Skip the check instead of reporting
+    // a failure in the launcher.
+    if (const std::string_view describe = BOREALIS_APP_DESCRIBE; describe.empty() || describe.front() != 'v') {
+        return;
+    }
     sUpdateCheckTask =
         borealis::update::check_latest_github_release(AppInfo, {
                                                                    .currentVersion = BOREALIS_APP_DESCRIBE,
