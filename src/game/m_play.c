@@ -39,6 +39,12 @@
 #include "m_player_lib.h"
 #include "m_skin_matrix.h"
 #include "padmgr.h"
+#if VERSION >= VER_DELUXE
+#ifdef TARGET_PC
+#include "pc_settings.h"
+#endif
+#endif
+
 #ifdef TARGET_PC
 #include "pc_diag.h"
 #include "pc_platform.h"
@@ -497,6 +503,7 @@ extern void play_init(GAME* game) {
     watch_my_step_ct();
     event_title_flag_off();
     mEA_GetCardDLProgram();
+
 }
 
 static void Game_play_move_fbdemo_not_move(GAME* game) {
@@ -532,7 +539,13 @@ static void Game_play_move_fbdemo_not_move(GAME* game) {
         game->doing_point = 9;
         game->doing_point = 0;
         game->doing_point_specific = 0x90;
+#if VERSION >= VER_DELUXE
+        osSyncPrintf("[HA]\n");
+#endif
         Actor_info_call_actor(play, &play->actor_info);
+#if VERSION >= VER_DELUXE
+        osSyncPrintf("[HB]\n");
+#endif
         game->doing_point = 0;
         game->doing_point_specific = 0x91;
         game->doing_point = 1;
@@ -574,13 +587,22 @@ static void Game_play_move(GAME* game) {
 
     if (!pause) {
         game->doing_point = 1;
+#if VERSION >= VER_DELUXE
+        osSyncPrintf("[HB1]\n");
+#endif
         Game_play_fbdemo_wipe_proc(play);
         game->doing_point = 2;
         Game_play_fbdemo_proc(play);
         game->doing_point = 3;
 
         if (play->fb_mode != FBDEMO_MODE_MOVE) {
+#if VERSION >= VER_DELUXE
+            osSyncPrintf("[HB2]\n");
+#endif
             Game_play_move_fbdemo_not_move(game);
+#if VERSION >= VER_DELUXE
+            osSyncPrintf("[HB3]\n");
+#endif
         }
     }
 
@@ -589,7 +611,13 @@ static void Game_play_move(GAME* game) {
         game->doing_point = 0;
         game->doing_point_specific = 0x92;
         game->doing_point = 1;
+#if VERSION >= VER_DELUXE
+        osSyncPrintf("[HB4]\n");
+#endif
         Game_play_camera_proc(play);
+#if VERSION >= VER_DELUXE
+        osSyncPrintf("[HB5]\n");
+#endif
         game->doing_point = 2;
         mPO_business_proc(play);
         game->doing_point = 3;
@@ -680,8 +708,6 @@ static int makeBumpTexture(GAME_PLAY* play, GRAPH* graph1, GRAPH* graph2) {
     Gfx* old_fb;
     Gfx* poly;
 
-    PC_DIAG(3, "makeBumpTexture: enter fb_mode=%d fb_wipe_mode=%d submenu.mode=%d\n",
-            play->fb_mode, play->fb_wipe_mode, play->submenu.mode);
     OPEN_DISP(graph1);
 
     if ((GETREG(HREG, 80) != 10) || (GETREG(HREG, 92) != 0)) {
@@ -764,9 +790,7 @@ static int makeBumpTexture(GAME_PLAY* play, GRAPH* graph1, GRAPH* graph2) {
     }
 
     if ((GETREG(HREG, 80) != 10) || (GETREG(HREG, 85) != 0)) {
-        PC_DIAG(3, "makeBumpTexture: before Actor_info_draw_actor\n");
         Actor_info_draw_actor(play, &play->actor_info);
-        PC_DIAG(3, "makeBumpTexture: Actor draw done, Camera2...\n");
         Camera2_draw(play);
         mMsg_Draw((GAME*)play);
     }
@@ -812,7 +836,6 @@ static void Game_play_draw(GAME_PLAY* play) {
     u8 fill_r = 0;
     u8 fill_g = 0;
     u8 fill_b = 0;
-
     // @BUG - when removing display list segment function present in N64, the devs went slightly too far
     // and removed setting the background fill color while in the main field area.
 #if defined(BUGFIXES) || defined(TARGET_PC)
@@ -824,18 +847,27 @@ static void Game_play_draw(GAME_PLAY* play) {
 #endif
 
     DisplayList_initialize(graph, fill_r, fill_g, fill_b, &play->game);
-    PC_DIAG(3, "Game_play_draw: DL_init done\n");
+
+#if VERSION >= VER_DELUXE
+    {
+        static int draw_frame = 0;
+        draw_frame++;
+        if ((draw_frame % 60) == 0) {
+            osSyncPrintf("[DRAW] f=%d eye=(%.0f,%.0f,%.0f) ctr=(%.0f,%.0f,%.0f) wipe=%d fade=%d fbm=%d\n",
+                draw_frame,
+                play->view.eye.x, play->view.eye.y, play->view.eye.z,
+                play->view.center.x, play->view.center.y, play->view.center.z,
+                play->fb_wipe_mode, play->fb_fade_type, play->fb_mode);
+        }
+    }
+#endif
 
     if ((GETREG(HREG, 80) != 10) || (GETREG(HREG, 82) != 0)) {
         setupFog(play, graph);
-        PC_DIAG(3, "Game_play_draw: fog done\n");
         setupViewer(play);
-        PC_DIAG(3, "Game_play_draw: viewer done\n");
         setupViewMatrix(play, graph, graph);
-        PC_DIAG(3, "Game_play_draw: viewMtx done\n");
 
         if ((makeBumpTexture(play, graph, graph) == 1) && ((GETREG(HREG, 80) != 10) || (GETREG(HREG, 89) != 0))) {
-            PC_DIAG(3, "Game_play_draw: bump done, drawing\n");
             watch_my_step_draw(play);
             banti_draw(play);
             mSM_submenu_draw(&play->submenu, (GAME*)play);
@@ -858,7 +890,6 @@ static void Game_play_draw(GAME_PLAY* play) {
 extern void play_main(GAME* game) {
     GAME_PLAY* play = (GAME_PLAY*)game;
 
-    PC_DIAG(5, "play_main: enter scene=%d frame=%d\n", play->scene_id, play->game_frame);
     game->doing_point = 0;
     game->doing_point_specific = 0x6E;
     fqrand();
@@ -892,6 +923,8 @@ extern void play_main(GAME* game) {
     if ((GETREG(HREG, 80) != 10) || (GETREG(HREG, 81) != 0)) {
         Game_play_move(game);
     }
+
+
     game->doing_point = 0;
     game->doing_point_specific = 0xAA;
     Game_play_draw(play);

@@ -343,6 +343,19 @@ static void Player_actor_draw_Normal(ACTOR* actorx, GAME* game) {
             item = player->main_data.putaway_scoop.item;
             item_scale = player->main_data.putaway_scoop.scale;
             item_pos_p = &player->left_hand_pos;
+
+#if VERSION >= VER_DELUXE
+        } else if (mPlib_get_player_actor_main_index(game) == mPlayer_INDEX_TWITCH_CATCH) {
+            /* Fossil uses bg_item draw. Fish uses GYO_RELEASE actor.
+             * Insects crash single_draw_proc (no bg_item model) — they
+             * use a spawned insect actor tracked in display_actor instead. */
+            if (player->main_data.twitch_catch.catch_type == 2) {
+                item = player->main_data.twitch_catch.item;
+                item_scale = player->main_data.twitch_catch.scale;
+                item_pos_p = &player->left_hand_pos;
+            }
+#endif
+
         }
 
         if (item_scale > 0.0f && item != EMPTY_NO && item_pos_p != NULL) {

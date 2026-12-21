@@ -25,6 +25,11 @@ extern int mHm_CheckKeepHouseSize(u8 player_no);
 extern int mHm_SetBasement(u8 home_no);
 extern void mHm_InitCottage(mHm_cottage_c* cottage);
 
+#if VERSION >= VER_DELUXE
+extern void mHm_CheckVersionAndUpdate(mHm_hs_c* home);
+extern void mHm_UpdateCottageVersion_V0_V1(mHm_cottage_c* cottage);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

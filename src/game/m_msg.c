@@ -139,6 +139,17 @@ static void mMsg_Draw_Window(mMsg_Window_c* msg_p, GAME* game) {
         mMsg_UnSetMatrix();
         mFont_UnSetMatrix(game->graph, mFont_MODE_FONT);
 
+#if VERSION >= VER_DELUXE
+        /* Widescreen dialogue uses POLY mode (vertex quads through projection).
+         * Reset modelview to identity so text isn't shifted by the bubble's
+         * translate/scale that was loaded by mMsg_SetMatrix above. */
+        if (widescreen_enabled) {
+            OPEN_DISP(game->graph);
+            gSPMatrix(NOW_FONT_DISP++, &Mtx_clear, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+            CLOSE_DISP(game->graph);
+        }
+#endif
+
         if (msg_p->msg_data->data_loaded) {
             mMsg_draw_font(msg_p, game);
         }

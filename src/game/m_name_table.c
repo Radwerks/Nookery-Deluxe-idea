@@ -4,6 +4,23 @@
 #include "m_npc_personal_id.h"
 #include "m_common_data.h"
 
+/* Forward declarations for Deluxe functions */
+extern int mLd_PlayerManKindCheck();
+extern u32 mPr_GetPossessionItemSumWithCond(Private_c* priv, mActor_name_t item, u32 cond);
+
+#if VERSION >= VER_DELUXE
+#include "m_item_info.h"
+#include "m_malloc.h"
+#include "dolphin/dvd.h"
+
+/* Deluxe: implementations provided by m_item_info.c */
+extern int mIF_Item2Idx(mActor_name_t item);
+extern u8* mIF_GetInfo(int idx);
+extern u8* mIF_GetInfoForItem(mActor_name_t item);
+#else
+extern u8* mIF_GetInfoForItem(mActor_name_t item);
+#endif
+
 s16 move_obj_profile_table[] = {
     mAc_PROFILE_AIRPLANE,        mAc_PROFILE_BALL,         mAc_PROFILE_MY_ROOM,      mAc_PROFILE_MBG,
     mAc_PROFILE_BOXMANAGER,      mAc_PROFILE_BOXTRICK01,   mAc_PROFILE_ARRANGE_ROOM, mAc_PROFILE_ARRANGE_FURNITURE,
@@ -431,4 +448,293 @@ extern int mNT_check_unknown(mActor_name_t item_no) {
     }
 
     return res;
+}
+
+/* Deluxe: convert item1 flower item to item0 flower */
+static mActor_name_t dlx_flower_item1_to_item0[] = {
+    0x0845, 0x0846, 0x0847, 0x086E, 0x086F,
+    0x0870, 0x0848, 0x0849, 0x084A, 0x0871,
+    0x0872, 0x0873, 0x0874, 0x084B, 0x084C,
+    0x084D, 0x086A, 0x086B, 0x086C, 0x086D,
+    0x0875, 0x0888, 0x0889, 0x088A, 0x088B,
+    0x088C, 0x088D, 0x088E, 0x088F, 0x0890,
+    0x0891,
+};
+
+/* Deluxe: convert flower bag to item0 flower */
+static mActor_name_t dlx_flowerbag_to_item0[] = {
+    0x0845, 0x086E, 0x0847, 0x0848, 0x0872,
+    0x0871, 0x084B, 0x084C, 0x084D,
+};
+
+extern mActor_name_t item1_flower_2_item0_flower(mActor_name_t item) {
+    if ((u16)item >= ITM_DLX_FLOWER_START && (u16)item <= ITM_DLX_FLOWER_END) {
+        return dlx_flower_item1_to_item0[(u16)item - ITM_DLX_FLOWER_START];
+    }
+
+    return 0;
+}
+
+extern mActor_name_t mNT_flowerbag2flower(mActor_name_t item) {
+    if ((u16)item >= ITM_WHITE_PANSY_BAG && (u16)item <= ITM_YELLOW_TULIP_BAG) {
+        return dlx_flowerbag_to_item0[(u16)item - ITM_WHITE_PANSY_BAG];
+    }
+
+    if ((u16)item >= ITM_DLX_FLOWERBAG_START && (u16)item <= ITM_DLX_FLOWERBAG_END) {
+        return (mActor_name_t)((u16)item - 0x20A2);
+    }
+
+    return item;
+}
+
+extern int mNT_ItIsFlower(mActor_name_t item) {
+    u8 res = FALSE;
+
+    if ((u16)item >= FLOWER_LEAVES_PANSIES0 && (u16)item <= FLOWER_TULIP2) {
+        res = TRUE;
+    } else if ((u16)item >= DLX_FLOWER_RANGE1_START && (u16)item <= DLX_FLOWER_RANGE1_END) {
+        res = TRUE;
+    } else if ((u16)item >= DLX_FLOWER_RANGE2_START && (u16)item <= DLX_FLOWER_RANGE2_END) {
+        res = TRUE;
+    }
+
+    return (u8)res;
+}
+
+extern int mNT_ItIsFlowerSeed(mActor_name_t item) {
+    u8 res = FALSE;
+
+    if ((u16)item >= FLOWER_LEAVES_PANSIES0 && (u16)item <= DLX_FLOWER_SEED_END) {
+        res = TRUE;
+    } else if ((u16)item >= FLOWER_LEAVES_PANSIES0 && (u16)item <= FLOWER_TULIP2) {
+        res = TRUE;
+    } else if ((u16)item >= DLX_FLOWER_RANGE1_START && (u16)item <= DLX_FLOWER_RANGE1_END) {
+        res = TRUE;
+    } else if ((u16)item >= DLX_FLOWER_RANGE2_START && (u16)item <= DLX_FLOWER_RANGE2_END) {
+        res = TRUE;
+    }
+
+    return (u8)res;
+}
+
+extern int mNT_ItIsRstStone(mActor_name_t actor) {
+    int table_no;
+
+    table_no = mNT_get_itemTableNo(actor);
+    return (u8)((u32)(table_no - 0x14) <= 1);
+}
+
+/* Deluxe: get food type from food item */
+extern int mNT_FoodItem2FoodType(mActor_name_t item) {
+    return ((u16)item - ITM_FOOD_START) / 10;
+}
+
+/* Deluxe: get food count from food item */
+extern int mNT_FoodItem2FoodCount(mActor_name_t item) {
+    return ((u16)item - ITM_FOOD_START) % 10 + 1;
+}
+
+/* Deluxe: get food item from type index and count */
+extern mActor_name_t mNT_FoodCount2FoodItem(int food_idx, int count) {
+    return (mActor_name_t)((u16)(food_idx * 10 + count + ITM_FOOD_START - 1));
+}
+
+/* Deluxe: try to stack a food item onto a single target slot */
+extern int mNT_TryStackFoodSingle(mActor_name_t food_item, mActor_name_t* target) {
+    int food_type;
+    int food_count;
+    int target_type;
+    int target_count;
+
+    food_type = mNT_FoodItem2FoodType(food_item);
+    food_count = mNT_FoodItem2FoodCount(food_item);
+
+    if ((u16)food_item < ITM_FOOD_START || (u16)food_item > DLX_FOOD_RANGE_END) {
+        return FALSE;
+    }
+    if (food_type < 0 || food_type >= DLX_FOOD_TYPE_NUM) {
+        return FALSE;
+    }
+    if (food_count <= 0 || food_count > DLX_FOOD_COUNT_MAX) {
+        return FALSE;
+    }
+    if (target == NULL) {
+        return FALSE;
+    }
+
+    if ((u16)*target < ITM_FOOD_START || (u16)*target > DLX_FOOD_RANGE_END) {
+        return FALSE;
+    }
+
+    target_type = mNT_FoodItem2FoodType(*target);
+    target_count = mNT_FoodItem2FoodCount(*target);
+
+    if (target_type != food_type) {
+        return FALSE;
+    }
+
+    if (food_count + target_count > DLX_FOOD_COUNT_MAX) {
+        return FALSE;
+    }
+
+    *target = mNT_FoodCount2FoodItem(food_type, food_count + target_count);
+    return TRUE;
+}
+
+/* Deluxe: try to stack a food item into an array of items */
+extern int mNT_TryStackFood(mActor_name_t food_item, mActor_name_t* items, int count) {
+    int food_type;
+    int food_count;
+    int i;
+    int target_type;
+    int target_count;
+
+    food_type = mNT_FoodItem2FoodType(food_item);
+    food_count = mNT_FoodItem2FoodCount(food_item);
+
+    if ((u16)food_item < ITM_FOOD_START || (u16)food_item > DLX_FOOD_RANGE_END) {
+        return FALSE;
+    }
+    if (food_type < 0 || food_type >= DLX_FOOD_TYPE_NUM) {
+        return FALSE;
+    }
+    if (food_count <= 0 || food_count > DLX_FOOD_COUNT_MAX) {
+        return FALSE;
+    }
+
+    for (i = 0; i < count; i++) {
+        target_type = mNT_FoodItem2FoodType(items[i]);
+        target_count = mNT_FoodItem2FoodCount(items[i]);
+
+        if (target_type == food_type && food_count + target_count <= DLX_FOOD_COUNT_MAX) {
+            items[i] = mNT_FoodCount2FoodItem(food_type, food_count + target_count);
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/* Deluxe: check if there's space to stack a food item into an array */
+extern int mNT_IsThereSpaceToStackFood(mActor_name_t food_item, mActor_name_t* items, int count) {
+    int food_type;
+    int food_count;
+    int i;
+    int target_type;
+    int target_count;
+
+    food_type = mNT_FoodItem2FoodType(food_item);
+    food_count = mNT_FoodItem2FoodCount(food_item);
+
+    for (i = 0; i < count; i++) {
+        target_type = mNT_FoodItem2FoodType(items[i]);
+        target_count = mNT_FoodItem2FoodCount(items[i]);
+
+        if (target_type == food_type && food_count + target_count <= DLX_FOOD_COUNT_MAX) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/* Deluxe: split a food stack, reducing by 1 and returning the single item */
+extern int mNT_TrySplitFood(mActor_name_t* food_item_p) {
+    int food_type;
+    int food_count;
+    mActor_name_t item;
+
+    item = *food_item_p;
+    if ((u16)item < ITM_FOOD_START || (u16)item > DLX_FOOD_RANGE_END) {
+        return 0;
+    }
+
+    food_type = mNT_FoodItem2FoodType(item);
+    food_count = mNT_FoodItem2FoodCount(item);
+
+    if (food_count <= 1) {
+        return 0;
+    }
+
+    *food_item_p = mNT_FoodCount2FoodItem(food_type, food_count - 1);
+    return mNT_FoodCount2FoodItem(food_type, 1);
+}
+
+/* Deluxe: get a new live version of a music disc if conditions are met */
+extern mActor_name_t mNT_get_new_music_live_version(int bit_idx) {
+    Private_c* priv;
+    u32 has_item;
+
+    priv = Common_Get(now_private);
+    has_item = mPr_GetPossessionItemSumWithCond(priv, 0, 0);
+
+    if (mLd_PlayerManKindCheck() != 0) {
+        return 0;
+    }
+    if (priv == NULL) {
+        return 0;
+    }
+
+    /* Check if bit is set in the music available field but not in the presented field */
+    if (!((*(u16*)&priv->unused_2412[0] >> bit_idx) & 1)) {
+        return 0;
+    }
+    if ((priv->unused_23CA[0] >> bit_idx) & 1) {
+        return 0;
+    }
+    if ((s32)has_item <= 0) {
+        return 0;
+    }
+
+    return (mActor_name_t)(ITM_MINIDISK_LIVE_START + bit_idx);
+}
+
+/* Deluxe: mark a live music version as presented */
+extern void mNT_present_new_music_live_version(int bit_idx) {
+    Private_c* priv;
+    u16 avail;
+    u8 presented;
+    u16 mask;
+
+    priv = Common_Get(now_private);
+    if (mLd_PlayerManKindCheck() != 0) {
+        return;
+    }
+    if (priv == NULL) {
+        return;
+    }
+
+    mask = (u16)(1 << bit_idx);
+    avail = *(u16*)&priv->unused_2412[0];
+    *(u16*)&priv->unused_2412[0] = avail & ~mask;
+    presented = priv->unused_23CA[0];
+    priv->unused_23CA[0] = presented | (u8)mask;
+}
+
+/* Deluxe: get cloth type for an item */
+extern int mNT_get_cloth_type(mActor_name_t item, u16 npc_id, int flag) {
+    if ((u16)item >= RSV_CLOTH && (u16)item <= RSV_CLOTH7) {
+        if (flag != 0) {
+            /* Read from save data design by player_no */
+            int player_no;
+            u8* base;
+
+            player_no = npc_id & 7;
+            base = (u8*)&common_data + 0x20000;
+            return *(base + player_no * 0x220 + 0x1412);
+        } else {
+            /* Read from now_private design by NPC player index */
+            int design_idx;
+            Private_c* priv;
+
+            design_idx = ((u16)npc_id - 0x10E) & 7;
+            priv = Common_Get(now_private);
+            return *((u8*)priv + design_idx * 0x220 + 0x1252);
+        }
+    }
+
+    {
+        u8* info = mIF_GetInfoForItem(item);
+        return (info[6] >> 4) & 0xF;
+    }
 }

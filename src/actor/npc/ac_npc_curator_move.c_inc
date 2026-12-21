@@ -1019,6 +1019,80 @@ static int aCR_talk_end_chk(ACTOR* actorx, GAME* game) {
     return res;
 }
 
+#if VERSION >= VER_DELUXE
+
+static void aCR_set_music_str(NPC_CURATOR_ACTOR* curator) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+    u8 str[mBGM_MUSIC_NAME_LEN];
+
+    mBGM_GetCurrentMusicName(str);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, str, mBGM_MUSIC_NAME_LEN);
+}
+
+static void aCR_identify_selected_fossil(NPC_CURATOR_ACTOR* curator, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+    mActor_name_t item = play->submenu.item_p->item;
+
+    if (item == ITM_FOSSIL) {
+        mActor_name_t identified = mMmd_IdentifyFossil(item);
+
+        if (identified != EMPTY_NO) {
+            play->submenu.item_p->item = identified;
+            aCR_set_item_name_str(identified);
+            mMsg_Set_continue_msg_num(msg_p, 0x2F8F);
+        } else {
+            mMsg_Set_continue_msg_num(msg_p, 0x2F63);
+        }
+    }
+
+    (*curator->setupTalkAction_proc)(curator, play, aCR_TALK_PUTAWAY_DEMO_START_WAIT2);
+}
+
+static void aCR_present_start_wait(NPC_CURATOR_ACTOR* curator, GAME_PLAY* play) {
+    int value = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 0x1);
+
+    if (value == 0x2) {
+        (*curator->setupTalkAction_proc)(curator, play, aCR_TALK_GET_DEMO_START_WAIT);
+    }
+}
+
+static void aCR_present_trans_takeout(NPC_CURATOR_ACTOR* curator, GAME_PLAY* play) {
+    if (curator->npc_class.left_hand.item_actor_p == NULL) {
+        ACTOR* actor = CLIP(handOverItem_clip)->birth_proc(
+            curator->donated_item, 0x7, 0x1, (ACTOR*)curator);
+
+        if (actor) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc((ACTOR*)curator, 0x1);
+            curator->npc_class.left_hand.item_actor_p = actor;
+        }
+    }
+
+    if (curator->npc_class.draw.main_animation_state == cKF_STATE_STOPPED) {
+        if (CLIP(handOverItem_clip)->master_actor == (ACTOR*)curator) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc(
+                (ACTOR*)curator, aHOI_REQUEST_TRANS_WAIT);
+            (*curator->setupTalkAction_proc)(curator, play, aCR_TALK_GET_DEMO_END_WAIT);
+        }
+    }
+}
+
+static void aCR_present_trans_wait(NPC_CURATOR_ACTOR* curator, GAME_PLAY* play) {
+    if (CLIP(handOverItem_clip)->master_actor != (ACTOR*)curator) {
+        (*curator->setupTalkAction_proc)(curator, play, aCR_TALK_END_WAIT);
+    }
+}
+
+static void aCR_present_trans_takeout_init(NPC_CURATOR_ACTOR* curator, GAME_PLAY* play) {
+    ACTOR* actorx = (ACTOR*)curator;
+
+    mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 0x1, 0x0);
+    sAdo_OngenTrgStart(NA_SE_GASAGOSO, &actorx->world.position);
+    mMsg_Set_LockContinue(mMsg_Get_base_window_p());
+    curator->npc_class.head.lock_flag = TRUE;
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aCR_actor_move(ACTOR* actorx, GAME* game) {
     (*Common_Get(clip).npc_clip->move_proc)(actorx, game);
 }

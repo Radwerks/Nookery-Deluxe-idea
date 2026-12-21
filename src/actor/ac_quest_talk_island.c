@@ -838,6 +838,46 @@ static void aQMgr_order_decide_trade_19(Animal_c* animal) {
     aQMgr_order_decide_trade_common_pay(100, 3000, TRUE);
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: trade decision 22 — simple pay-only trade (76B) */
+static void aQMgr_order_decide_trade_22(Animal_c* animal) {
+    aQMgr_order_decide_trade_common_pay(100, 3000, TRUE);
+}
+
+/* Deluxe: trade decision 23 — cloth and furniture trade with pay (248B) */
+static void aQMgr_order_decide_trade_23(Animal_c* animal) {
+    aQMgr_normal_info_c* info_p = &l_normal_info;
+    Private_c* priv = Now_Private;
+    mActor_name_t ftr;
+
+    l_normal_info.item_idx = aQMgr_get_cloth(&info_p->trade_items[0], priv->inventory.pockets, priv->inventory.item_conditions, animal->cloth);
+    if (info_p->trade_items[0] != EMPTY_NO && info_p->item_idx != -1) {
+        mQst_SetItemNameStr(info_p->trade_items[0], mMsg_ITEM_STR0);
+    } else {
+        info_p->trade_items[0] = EMPTY_NO;
+        info_p->item_idx = -1;
+    }
+
+    ftr = mNpc_GetRandomBestFtr();
+    if (ftr != EMPTY_NO) {
+        mQst_SetItemNameStr(ftr, mMsg_ITEM_STR2);
+        info_p->trade_items[2] = ftr;
+    }
+
+    ftr = (mActor_name_t)mNpc_GetPlayerFtr(&priv->player_ID);
+    info_p->trade_items[3] = ftr;
+    if (ITEM_IS_FTR(ftr)) {
+        mQst_SetItemNameStr(ftr, mMsg_ITEM_STR3);
+    } else {
+        info_p->trade_items[3] = EMPTY_NO;
+    }
+
+    aQMgr_order_decide_trade_common_pay(100, 3000, TRUE);
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aQMgr_order_decide_trade_20(Animal_c* animal) {
     aQMgr_normal_info_c* info_p = &l_normal_info;
     Private_c* priv = Now_Private;
@@ -935,6 +975,12 @@ static void aQMgr_order_decide_trade(QUEST_MANAGER_ACTOR* manager) {
         &aQMgr_order_decide_trade_19,
         &aQMgr_order_decide_trade_20,
         &aQMgr_order_decide_trade_21,
+
+#if VERSION >= VER_DELUXE
+        &aQMgr_order_decide_trade_22,
+        &aQMgr_order_decide_trade_23,
+#endif
+
     };
 
     aQMgr_order_c* order_p = &manager->demo_order;

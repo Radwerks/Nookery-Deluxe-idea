@@ -31,6 +31,10 @@ extern "C" {
 #define mPr_FLAG_BIRTHDAY_ACTIVE (1 << 10)       // player's birthday is active and a villager can give them a gift
 #define mPr_FLAG_TOTAKEKE_INTRODUCTION (1 << 11) // player has spoken to K.K. Slider before
 
+#if VERSION >= VER_DELUXE
+#define mPr_FLAG_MUSEUM_PURCHASE_INFO_SENT (1 << 18) // player has received museum fossil purchase info mail
+#endif
+
 #define mPr_MONEY_POWER_MIN -80
 
 #define mPr_GOODS_POWER_MIN -30
@@ -86,6 +90,9 @@ enum {
 #define mPr_FOREIGN_MAP_COUNT 8
 #define mPr_ORIGINAL_DESIGN_COUNT 8
 #define mPr_RADIOCARD_MAX_DAYS 13
+#if VERSION >= VER_DELUXE
+#define mPr_STORAGE_SLOT_COUNT 45
+#endif
 
 #define mPr_ORIGINAL_DESIGN_IDX_VALID(idx) ((idx) >= 0 && (idx) < mPr_ORIGINAL_DESIGN_COUNT)
 
@@ -260,7 +267,14 @@ struct private_s {
     /* 0x23DA */ u8 golden_items_collected;          /* bitfield tracking which golden items the player has received */
     /* 0x23DC */ u32 soncho_trophy_field1;           /* remaining tortimer event flags */
     /* 0x23E0 */ mPr_carde_data_c ecard_letter_data; /* info relating to scanned e-Card letters */
-    /* 0x2412 */ u8 unused_2412[46];
+    /* 0x2412 */ u8 unused_2412[6];
+    /* 0x2418 */ u32 shopping_card_spend_sum;
+    /* 0x241C */ u8 unused_241C[36];
+
+#if VERSION >= VER_DELUXE
+    /* 0x2440 */ mActor_name_t storage_item[mPr_STORAGE_SLOT_COUNT]; /* dresser/closet storage items (Deluxe) */
+    /* Deluxe */ BOOL skin_tone_locked; /* whether skin tone has been explicitly set */
+#endif
 };
 
 extern void mPr_ClearPlayerName(u8* buf);
@@ -330,10 +344,17 @@ extern void mPr_RenewalMapInfo(mPr_map_info_c* map_info, int max, mLd_land_info_
 extern void mPr_RandomSetPlayerData_title_demo();
 extern void mPr_PrintMapInfo_debug(gfxprint_t* gfxprint);
 
-#ifdef PC_ENHANCEMENTS
-    /* new bells go straight to wallet */
-    extern u32 mPr_GetAmountForMoneyItem(mActor_name_t item);
-    extern int mPr_GivePossessionBells(u32 amount);
+#if defined(PC_ENHANCEMENTS) || VERSION >= VER_DELUXE
+/* new bells go straight to wallet (PC enhancement, also used by Deluxe) */
+extern u32 mPr_GetAmountForMoneyItem(mActor_name_t item);
+extern int mPr_GivePossessionBells(u32 amount);
+#endif
+#if VERSION >= VER_DELUXE
+extern void mPr_ResetShoppingCardSpendSum(void);
+extern u32 mPr_GetPossessionBells(void);
+extern u32 mPr_GetFreeSpaceForBells(void);
+extern mActor_name_t mPr_GetMoneyItemForAmount(u32 amount);
+extern int mPr_TakePossessionBellsNew(u32 amount);
 #endif
 
 extern Private_c g_foreigner_private;

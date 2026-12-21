@@ -9,6 +9,11 @@
 #include "m_player_lib.h"
 #include "m_bg_type.h"
 #include "m_fg_type.h"
+#include "libc64/qrand.h"
+#include "_mem.h"
+
+/* Deluxe: global item0 kind table pointer (set up by name table init) */
+u8* g_item0_kind_table;
 
 static mCoBG_Collision_u l_edge_ut = { { 0, 31, 31, 31, 31, 31, mCoBG_ATTRIBUTE_GRASS0 } };
 
@@ -2208,12 +2213,10 @@ extern void mFI_BkUtNum2DepositOFF(int bx, int bz, int ut_x, int ut_z) {
     mFI_BkUtNum2SetDeposit(bx, bz, ut_x, ut_z, mFI_DEPOSIT_OFF);
 }
 
-/* @unused @fabricated */
-/*
-extern MATCH_FORCESTRIP int mFI_BkUtNum2DepositGet(int bx, int bz, int ut_x, int ut_z) {
-  return mFI_BkUtNum2SetDeposit(bx, bz, ut_x, ut_z, mFI_DEPOSIT_GET);
+/* Deluxe: get deposit status for a block unit */
+extern int mFI_BkUtNum2DepositGet(int bx, int bz, int ut_x, int ut_z) {
+    return mFI_BkUtNum2SetDeposit(bx, bz, ut_x, ut_z, mFI_DEPOSIT_GET);
 }
-*/
 
 static int mFI_UtNum2SetDeposit(int ut_x, int ut_z, int type) {
     int res = FALSE;
@@ -3571,3 +3574,453 @@ extern void mFI_PullTanukiPathTrees() {
         }
     }
 }
+
+/* Deluxe: check if unit tile is free (empty) */
+extern int mFI_ChkFreeUt(mActor_name_t item, int bx, int bz, int ut_x, int ut_z, int param) {
+    return item == EMPTY_NO;
+}
+
+/* Deluxe: convert world position to block number by reference */
+extern int mFI_Wpos2BlockNum_ref(int* bx, int* bz, xyz_t* wpos) {
+    *bx = (int)(wpos->x / mFI_BK_WORLDSIZE_X_F);
+    *bz = (int)(wpos->z / mFI_BK_WORLDSIZE_Z_F);
+
+    return mFI_BlockCheck(*bx, *bz);
+}
+
+/* Deluxe: convert world position to block and unit numbers by reference.
+   Returns BlockCheck result cast to pointer (NULL = invalid, non-zero = valid). */
+extern mActor_name_t* mFI_Wpos2BkandUtNuminBlock_ref(int* bx, int* bz, int* ut_x, int* ut_z, xyz_t* wpos) {
+    *bx = (int)(wpos->x / mFI_BK_WORLDSIZE_X_F);
+    *bz = (int)(wpos->z / mFI_BK_WORLDSIZE_Z_F);
+    *ut_x = (int)(wpos->x / mFI_UT_WORLDSIZE_X_F);
+    *ut_z = (int)(wpos->z / mFI_UT_WORLDSIZE_Z_F);
+
+    *ut_x &= 0xF;
+    *ut_z &= 0xF;
+
+    return (mActor_name_t*)mFI_BlockCheck(*bx, *bz);
+}
+
+/* Deluxe: get FG items pointer for a field block (1-based coordinates) */
+extern mActor_name_t* mFI_BkNum2UtFGTop_field(int bx, int bz) {
+    mActor_name_t* fg_top = NULL;
+
+    if (bx > 0 && bx <= FG_BLOCK_X_NUM && bz > 0 && bz <= FG_BLOCK_Z_NUM) {
+        fg_top = Save_Get(fg[bz - 1][bx - 1]).items[0];
+    }
+
+    return fg_top;
+}
+
+/* Deluxe: count items in a block using a check function */
+extern int mFI_CountItemInBlock(int bx, int bz, int (*check_proc)(mActor_name_t)) {
+    mActor_name_t* fg_p;
+    int count = 0;
+    int i;
+
+    fg_p = mFI_BkNumtoUtFGTop(bx, bz);
+    if (fg_p != NULL) {
+        for (i = 0; i < UT_TOTAL_NUM; i++) {
+            if (check_proc(fg_p[0]) != 0) {
+                count++;
+            }
+            fg_p++;
+        }
+    }
+
+    return count;
+}
+
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: get watered flowers bitfield pointer for a block */
+extern u16* mFI_GetWateredFlowersP(int bx, int bz) {
+    u16* watered_p = NULL;
+
+    if (mFI_BlockCheck(bx, bz) == TRUE) {
+        int num = mFI_GetBlockNum(bx, bz);
+        watered_p = g_fdinfo->block_info[num].fg_info.watered_flowers_p;
+    }
+
+    return watered_p;
+}
+
+/* Deluxe: mark a flower as watered at a specific unit */
+extern void mFI_SetWateredFlowerOn(int bx, int bz, int ut_x, int ut_z) {
+    u16* watered_p = mFI_GetWateredFlowersP(bx, bz);
+
+    if (watered_p != NULL) {
+        watered_p[ut_z] |= (1 << (ut_x & 0xF));
+    }
+}
+
+/* Deluxe: clear a watered flower at a specific unit */
+extern void mFI_ClearWateredFlowerOn(int bx, int bz, int ut_x, int ut_z) {
+    u16* watered_p = mFI_GetWateredFlowersP(bx, bz);
+
+    if (watered_p != NULL) {
+        watered_p[ut_z] &= ~(1 << (ut_x & 0xF));
+    }
+}
+
+/* Deluxe: set all watered flower flags */
+extern void mFI_SetAllWateredFlowers(void) {
+    memset(Save_GetPointer(watered_flowers), 0xFF, sizeof(Save_Get(watered_flowers)));
+}
+
+/* Deluxe: clear all watered flower flags */
+extern void mFI_ClearAllWateredFlowers(void) {
+    memset(Save_GetPointer(watered_flowers), 0, sizeof(Save_Get(watered_flowers)));
+}
+
+/* Deluxe: restore a reset stone item to its un-hit variant.
+   Uses a name table kind lookup; kind 0x15 -> subtract 5, kind 0x16 -> subtract 0x38. */
+extern mActor_name_t mFI_RestoreRstStone(mActor_name_t item) {
+    u16 item_u = (u16)item;
+    int idx = -1;
+    u8* entry = NULL;
+    u8 kind;
+
+    /* Convert item to name table index (scenery range) */
+    if (item_u != 0 && item_u < 0xA2) {
+        idx = item_u - 1;
+    }
+    /* Convert item to name table index (env range) */
+    else if (item_u >= 0x800 && item_u < 0x89D) {
+        idx = item_u - 0x75F;
+    }
+
+    if (idx != -1) {
+        entry = g_item0_kind_table + (idx * 4);
+    }
+
+    kind = (entry != NULL) ? *entry : (u8)0xFF;
+
+    /* kind 0x15 = hit reset stone group B, restore by subtracting 5 */
+    if (kind == 0x15) {
+        return (mActor_name_t)((u16)(item - 5));
+    }
+    /* kind 0x16 = hit reset stone group C, restore by subtracting 0x38 */
+    if (kind == 0x16) {
+        return (mActor_name_t)((u16)(item - 0x38));
+    }
+
+    return item;
+}
+
+/* Deluxe: set a 2x2 monument structure with block boundary validation */
+extern int mFI_SetStructure22_Monument(mActor_name_t* fg_items_p, mActor_name_t replace_item, mActor_name_t fill_item,
+                                       int bx, int bz, int ut_x, int ut_z, int destroy_item) {
+    mActor_name_t* set_fg_table = l_set_fg_table;
+    int abs_ut_x = ut_x + bx * UT_BASE_NUM;
+    int abs_ut_z = ut_z + bz * UT_BASE_NUM;
+    int i;
+    int j;
+    int cur_bx;
+    int cur_bz;
+
+    for (i = 0; i < 2 * 2; i++) {
+        set_fg_table[i] = fill_item;
+    }
+    set_fg_table[0] = replace_item;
+
+    for (j = 0; j < 2; j++) {
+        for (i = 0; i < 2; i++) {
+            if (mFI_UtNum2BlockNum(&cur_bx, &cur_bz, abs_ut_x + i, abs_ut_z + j) == FALSE) {
+                return FALSE;
+            }
+            if (mFI_BkNumtoUtFGTop(cur_bx, cur_bz) == NULL) {
+                return FALSE;
+            }
+
+            mFI_SetStructure11(fg_items_p, set_fg_table[0], fill_item, bx, bz, ut_x + i, ut_z + j, destroy_item);
+            set_fg_table++;
+        }
+    }
+
+    return TRUE;
+}
+
+/* Deluxe: set a 3x1 horizontal structure */
+extern int mFI_SetStructure31(mActor_name_t* fg_items_p, mActor_name_t replace_item, mActor_name_t fill_item,
+                              int bx, int bz, int ut_x, int ut_z, int destroy_item) {
+    mActor_name_t* set_fg_table = l_set_fg_table;
+    int i;
+    int res = FALSE;
+
+    if (ut_x >= 0 && ut_x < UT_X_NUM && ut_z > 0 && ut_z < UT_Z_NUM) {
+        for (i = 0; i < 3; i++) {
+            set_fg_table[i] = fill_item;
+        }
+        set_fg_table[1] = replace_item;
+
+        for (i = 0; i < 3; i++) {
+            mFI_SetStructure11(fg_items_p, *set_fg_table, fill_item, bx, bz, ut_x + i, ut_z, destroy_item);
+            set_fg_table++;
+        }
+
+        res = TRUE;
+    }
+
+    return res;
+}
+
+/* Deluxe: set a 3x3 monument structure with cross-block support */
+extern int mFI_SetStructure33_Monument(mActor_name_t* fg_items_p, mActor_name_t replace_item, mActor_name_t fill_item,
+                                       int bx, int bz, int ut_x, int ut_z, int destroy_item) {
+    mActor_name_t* set_fg_table = l_set_fg_table;
+    int abs_ut_x = ut_x + bx * UT_BASE_NUM;
+    int abs_ut_z = ut_z + bz * UT_BASE_NUM;
+    int i;
+    int j;
+    int cur_bx;
+    int cur_bz;
+    mActor_name_t* block_fg_p;
+
+    for (i = 0; i < 3 * 3; i++) {
+        set_fg_table[i] = fill_item;
+    }
+    set_fg_table[4] = replace_item;
+
+    for (j = -1; j < 2; j++) {
+        for (i = -1; i < 2; i++) {
+            if (mFI_UtNum2BlockNum(&cur_bx, &cur_bz, abs_ut_x + i, abs_ut_z + j) == FALSE) {
+                return FALSE;
+            }
+            block_fg_p = mFI_BkNumtoUtFGTop(cur_bx, cur_bz);
+            if (block_fg_p == NULL) {
+                return FALSE;
+            }
+
+            mFI_SetStructure11(block_fg_p, *set_fg_table, fill_item, cur_bx, cur_bz,
+                               (abs_ut_x + i) & 0xF, (abs_ut_z + j) & 0xF, destroy_item);
+            set_fg_table++;
+        }
+    }
+
+    return TRUE;
+}
+
+/* Deluxe: set a 3x3 backslash-shaped structure with cross-block support
+   Skipped tiles (0xFFFE) at indices 2 and 6:
+     row -1: [fill]  [fill]  [SKIP]
+     row  0: [fill]  [repl]  [fill]
+     row  1: [SKIP]  [fill]  [fill]
+*/
+extern int mFI_SetStructure23_Backslash(mActor_name_t* fg_items_p, mActor_name_t replace_item, mActor_name_t fill_item,
+                                        int bx, int bz, int ut_x, int ut_z, int destroy_item) {
+    mActor_name_t* set_fg_table = l_set_fg_table;
+    int abs_ut_x = ut_x + bx * UT_BASE_NUM;
+    int abs_ut_z = ut_z + bz * UT_BASE_NUM;
+    int i;
+    int j;
+    int cur_bx;
+    int cur_bz;
+    mActor_name_t* block_fg_p;
+
+    for (i = 0; i < 3 * 3; i++) {
+        set_fg_table[i] = fill_item;
+    }
+    set_fg_table[4] = replace_item;
+    set_fg_table[2] = (mActor_name_t)0xFFFE;
+    set_fg_table[6] = (mActor_name_t)0xFFFE;
+
+    for (j = -1; j < 2; j++) {
+        for (i = -1; i < 2; i++) {
+            if (*set_fg_table == (mActor_name_t)0xFFFE) {
+                /* skip this tile */
+            } else {
+                if (mFI_UtNum2BlockNum(&cur_bx, &cur_bz, abs_ut_x + i, abs_ut_z + j) == FALSE) {
+                    return FALSE;
+                }
+                block_fg_p = mFI_BkNumtoUtFGTop(cur_bx, cur_bz);
+                if (block_fg_p == NULL) {
+                    return FALSE;
+                }
+
+                mFI_SetStructure11(block_fg_p, *set_fg_table, fill_item, cur_bx, cur_bz,
+                                   (abs_ut_x + i) & 0xF, (abs_ut_z + j) & 0xF, destroy_item);
+            }
+            set_fg_table++;
+        }
+    }
+
+    return TRUE;
+}
+
+/* Deluxe: set a 3x3 forward-slash-shaped structure with cross-block support
+   Skipped tiles (0xFFFE) at indices 0 and 8:
+     row -1: [SKIP]  [fill]  [fill]
+     row  0: [fill]  [repl]  [fill]
+     row  1: [fill]  [fill]  [SKIP]
+*/
+extern int mFI_SetStructure23_Forwardslash(mActor_name_t* fg_items_p, mActor_name_t replace_item,
+                                           mActor_name_t fill_item, int bx, int bz, int ut_x, int ut_z,
+                                           int destroy_item) {
+    mActor_name_t* set_fg_table = l_set_fg_table;
+    int abs_ut_x = ut_x + bx * UT_BASE_NUM;
+    int abs_ut_z = ut_z + bz * UT_BASE_NUM;
+    int i;
+    int j;
+    int cur_bx;
+    int cur_bz;
+    mActor_name_t* block_fg_p;
+
+    for (i = 0; i < 3 * 3; i++) {
+        set_fg_table[i] = fill_item;
+    }
+    set_fg_table[4] = replace_item;
+    set_fg_table[0] = (mActor_name_t)0xFFFE;
+    set_fg_table[8] = (mActor_name_t)0xFFFE;
+
+    for (j = -1; j < 2; j++) {
+        for (i = -1; i < 2; i++) {
+            if (*set_fg_table == (mActor_name_t)0xFFFE) {
+                /* skip this tile */
+            } else {
+                if (mFI_UtNum2BlockNum(&cur_bx, &cur_bz, abs_ut_x + i, abs_ut_z + j) == FALSE) {
+                    return FALSE;
+                }
+                block_fg_p = mFI_BkNumtoUtFGTop(cur_bx, cur_bz);
+                if (block_fg_p == NULL) {
+                    return FALSE;
+                }
+
+                mFI_SetStructure11(block_fg_p, *set_fg_table, fill_item, cur_bx, cur_bz,
+                                   (abs_ut_x + i) & 0xF, (abs_ut_z + j) & 0xF, destroy_item);
+            }
+            set_fg_table++;
+        }
+    }
+
+    return TRUE;
+}
+
+/* Deluxe: find an item around a unit using a callback with height check */
+extern mActor_name_t* mFI_GetItemUtAroundUt(int bx, int bz, int ut_x, int ut_z, int range,
+                                             int (*check_proc)(mActor_name_t, int, int, int, int, int), int param,
+                                             int* out_x, int* out_z) {
+    static f32 ground_dist = 0.0f;
+    static f32 height_threshold = 40.0f;
+
+    mActor_name_t* candidates[120];
+    int cand_ut_x[120];
+    int cand_ut_z[120];
+    int num_candidates = 0;
+    int abs_ut_x;
+    int abs_ut_z;
+    int search_range;
+    int neg_range;
+    int dx;
+    int dz;
+    xyz_t center_wpos;
+    f32 center_height;
+    mActor_name_t* fg_p;
+
+    if (check_proc == NULL) {
+        goto no_result;
+    }
+
+    abs_ut_x = ut_x + bx * UT_BASE_NUM;
+    abs_ut_z = ut_z + bz * UT_BASE_NUM;
+
+    if (mFI_UtNum2CenterWpos(&center_wpos, abs_ut_x, abs_ut_z) == FALSE) {
+        goto no_result;
+    }
+
+    center_height = mCoBG_GetBgY_OnlyCenter_FromWpos2(center_wpos, ground_dist);
+
+    if (range < 1) {
+        search_range = 1;
+    } else if (range > 5) {
+        search_range = 5;
+    } else {
+        search_range = range;
+    }
+
+    neg_range = -search_range;
+    for (dz = neg_range; dz <= search_range; dz++) {
+        for (dx = neg_range; dx <= search_range; dx++) {
+            int cur_abs_x;
+            int cur_abs_z;
+            int cur_bx;
+            int cur_bz;
+            int cur_ut_x;
+            int cur_ut_z;
+            xyz_t tile_wpos;
+            f32 tile_height;
+            f32 height_diff;
+
+            /* skip center tile */
+            if (dz == 0 && dx == 0) {
+                continue;
+            }
+
+            cur_abs_x = dx + abs_ut_x;
+            cur_abs_z = dz + abs_ut_z;
+
+            fg_p = mFI_UtNum2UtFG(cur_abs_x, cur_abs_z);
+            if (fg_p == NULL) {
+                continue;
+            }
+
+            cur_bx = cur_abs_x >> 4;
+            cur_bz = cur_abs_z >> 4;
+            cur_ut_x = cur_abs_x & 0xF;
+            cur_ut_z = cur_abs_z & 0xF;
+
+            if (check_proc(fg_p[0], cur_bx, cur_bz, cur_ut_x, cur_ut_z, param) == FALSE) {
+                continue;
+            }
+
+            if (mFI_UtNum2CenterWpos(&tile_wpos, cur_abs_x, cur_abs_z) == FALSE) {
+                continue;
+            }
+
+            tile_height = mCoBG_GetBgY_OnlyCenter_FromWpos2(tile_wpos, ground_dist);
+            height_diff = center_height - tile_height;
+            if (height_diff < 0.0f) {
+                height_diff = -height_diff;
+            }
+
+            if (height_diff <= height_threshold) {
+                candidates[num_candidates] = fg_p;
+                cand_ut_x[num_candidates] = cur_abs_x;
+                cand_ut_z[num_candidates] = cur_abs_z;
+                num_candidates++;
+            }
+        }
+    }
+
+    if (num_candidates > 0) {
+        int pick = (int)(fqrand() * (f32)num_candidates);
+
+        *out_x = cand_ut_x[pick];
+        *out_z = cand_ut_z[pick];
+        return candidates[pick];
+    }
+
+no_result:
+    *out_x = -1;
+    *out_z = -1;
+    return NULL;
+}
+
+/* Deluxe: find a free (empty) unit around a given unit */
+extern mActor_name_t* mFI_GetFreeUtAroundUt(int bx, int bz, int ut_x, int ut_z, int range, int* out_x, int* out_z) {
+    return mFI_GetItemUtAroundUt(bx, bz, ut_x, ut_z, range, &mFI_ChkFreeUt, 0, out_x, out_z);
+}
+
+/* Deluxe: get structure set type from index */
+extern int mFI_GetStructureSetType(int idx) {
+    int type = 0x11;
+
+    if (idx >= 0 && idx < (STRUCTURE_END - STRUCTURE_START)) {
+        type = l_structure_set_type[idx];
+    }
+
+    return type;
+}
+
+#endif /* VERSION >= VER_DELUXE */

@@ -2824,3 +2824,82 @@ extern void mED_editor_ovl_destruct(Submenu* submenu) {
 #endif
     overlay->editor_ovl = NULL;
 }
+
+#if VERSION >= VER_DELUXE
+
+#include "m_keyboard.h"
+
+/* Deluxe: search for modifier key presses in a key buffer (88B) */
+static int mED_search_modifier_keys(const u8* keys) {
+    int i;
+
+    for (i = 0; keys[i] != 0; i++) {
+        u8 key = keys[i];
+
+        /* Check for shift, ctrl, alt modifier scancodes */
+        if (key == 0xE1 || key == 0xE5) { /* Left/Right Shift */
+            return 1;
+        }
+        if (key == 0xE0 || key == 0xE4) { /* Left/Right Ctrl */
+            return 2;
+        }
+    }
+
+    return 0;
+}
+
+/* Deluxe: backspace a whole word in the editor (292B) */
+static void mED_backspace_word_func(mED_Ovl_c* editor_ovl) {
+    u8* str_p;
+    int i;
+    int start_idx;
+
+    if (editor_ovl->cursor_idx == 0) {
+        return;
+    }
+
+    /* Find the start of the current word by scanning backwards past spaces */
+    start_idx = editor_ovl->cursor_idx - 1;
+
+    /* Skip any trailing spaces */
+    while (start_idx > 0 && editor_ovl->input_str[start_idx] == CHAR_SPACE) {
+        start_idx--;
+    }
+
+    /* Skip the word characters */
+    while (start_idx > 0 && editor_ovl->input_str[start_idx - 1] != CHAR_SPACE) {
+        start_idx--;
+    }
+
+    /* Delete from start_idx to cursor_idx */
+    {
+        int delete_count = editor_ovl->cursor_idx - start_idx;
+        int remaining = editor_ovl->now_str_len - editor_ovl->cursor_idx;
+
+        str_p = editor_ovl->input_str + start_idx;
+
+        /* Shift remaining characters left */
+        for (i = 0; i < remaining; i++) {
+            str_p[i] = str_p[i + delete_count];
+        }
+
+        /* Fill the gap with spaces */
+        for (i = 0; i < delete_count; i++) {
+            editor_ovl->input_str[editor_ovl->now_str_len - 1 - i] = CHAR_SPACE;
+        }
+
+        editor_ovl->cursor_idx = start_idx;
+        editor_ovl->now_str_len -= delete_count;
+        editor_ovl->command_processed = TRUE;
+    }
+}
+
+/* Deluxe: safe header back start — reset cursor to header start (48B) */
+static void mED_safe_header_back_start(mBD_Ovl_c* board_ovl, mED_Ovl_c* editor_ovl) {
+    if (board_ovl->field == mBD_FIELD_HEADER) {
+        editor_ovl->cursor_idx = 0;
+        editor_ovl->command_processed = TRUE;
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

@@ -691,6 +691,18 @@ MUSEUM_INSECT_ACTOR* MI_Control_Actor = NULL;
 static MUSEUM_INSECT_PRIVATE_DATA* MI_Draw_1894 = NULL;
 static MUSEUM_INSECT_PRIVATE_DATA* MI_Draw_1CA0 = NULL;
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: museum version of amenbo (water strider) animation */
+static void minsect_amenbo_anime_proc(MUSEUM_INSECT_PRIVATE_DATA* actor, GAME* game) {
+    actor->_0C += 0.5f;
+    if (actor->_0C >= 2.0f) {
+        actor->_0C -= 2.0f;
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 #include "../src/actor/ac_museum_insect_base.c_inc"
 
 int Museum_Insect_GetMsgNo(ACTOR* actorx) {

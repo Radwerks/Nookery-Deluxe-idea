@@ -376,6 +376,24 @@ extern Gfx* two_tex_scroll_dolphin(GRAPH* graph, int tile1, int x1, int y1, int 
     return dl;
 }
 
+#if VERSION >= VER_DELUXE
+/* Deluxe: two-texture scroll with dolphin phase (244B).
+ * Scrolls two textures simultaneously using Dolphin-format tile sizes
+ * with an additional phase offset applied to the second texture. */
+extern Gfx* two_tex_scroll_dolphin_phase(GRAPH* graph, int tile1, int x1, int y1, int width1, int height1,
+                                          int tile2, int x2, int y2, int width2, int height2, int phase) {
+    Gfx* dl = GRAPH_ALLOC_TYPE(graph, Gfx, 3);
+
+    if (dl != NULL) {
+        gDPSetTileSize_Dolphin(dl, tile1, x1 << 1, y1 << 1, width1, height1);
+        gDPSetTileSize_Dolphin(dl + 1, tile2, (x2 + phase) << 1, (y2 + phase) << 1, width2, height2);
+        gSPEndDisplayList(dl + 2);
+    }
+
+    return dl;
+}
+#endif /* VER_DELUXE */
+
 // @BUG - we don't need to clear the screen by drawing a full screen quad with the clear color,
 // as JW_setClearColor handles that for us.
 #if defined(BUGFIXES) || defined(TARGET_PC)

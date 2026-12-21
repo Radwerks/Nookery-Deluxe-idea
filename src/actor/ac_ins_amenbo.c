@@ -201,6 +201,37 @@ static void aIAB_setupAction(aINS_INSECT_ACTOR* insect, int action, GAME* game) 
     (*init_proc[action])(insect, game);
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: gengoro (water beetle) animation process — advance animation frame */
+static void aIAB_gengoro_anime_proc(aINS_INSECT_ACTOR* insect) {
+    insect->_1E0 += 0.25f;
+    if (insect->_1E0 >= 2.0f) {
+        insect->_1E0 -= 2.0f;
+    }
+}
+
+/* Deluxe: check if insect is within active range of the player */
+static int aIAB_chk_active_range(aINS_INSECT_ACTOR* insect) {
+    GAME_PLAY* play = (GAME_PLAY*)gamePT;
+    PLAYER_ACTOR* player = GET_PLAYER_ACTOR(play);
+
+    if (player != NULL) {
+        ACTOR* actorx = (ACTOR*)insect;
+        f32 dx = actorx->world.position.x - player->actor_class.world.position.x;
+        f32 dz = actorx->world.position.z - player->actor_class.world.position.z;
+        f32 dist_sq = dx * dx + dz * dz;
+
+        if (dist_sq < insect->bg_range * insect->bg_range) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aIAB_actor_move(ACTOR* actorx, GAME* game) {
     aINS_INSECT_ACTOR* insect = (aINS_INSECT_ACTOR*)actorx;
     mPlayer_label_t label = mPlib_Get_item_net_catch_label();

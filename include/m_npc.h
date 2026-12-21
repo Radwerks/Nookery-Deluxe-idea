@@ -26,6 +26,8 @@ extern "C" {
 
 #define ANIMAL_NUM_MIN 5
 #define ANIMAL_NUM_MAX 15 /* Maximum number of villagers possible in town */
+#define NPC_NUM_DELUXE 0x140 /* Total NPC count in deluxe edition */
+#define mNpc_RACE_NONE 0x21 /* Default/unset race value */
 #define ANIMAL_MEMORY_NUM 7
 #define ANIMAL_CATCHPHRASE_LEN 10
 #define ANIMAL_HP_MAIL_NUM PLAYER_NUM
@@ -300,7 +302,33 @@ typedef struct npc_default_data_s {
     mActor_name_t cloth;
     u16 catchphrase_str_idx;
     s8 umbrella;
+    u8 pad;
+#if VERSION >= VER_DELUXE
+    u8 cloth_l_attr;
+    u8 cloth_h_attr;
+    u8 race;
+    u8 pad2;
+#endif
 } mNpc_Default_Data_c;
+
+/* sizeof(SickPrescription_c) == 0x14 */
+typedef struct sick_prescription_s {
+    /* 0x00 */ AnmPersonalID_c id;
+    /* 0x0E */ u8 pad[6];
+} SickPrescription_c;
+
+/* sizeof(animal_sick_info_s) == 0x90 */
+typedef struct animal_sick_info_s {
+    /* 0x00 */ AnmPersonalID_c anm_id;
+    /* 0x0E */ u8 name0[PLAYER_NAME_LEN];
+    /* 0x16 */ u8 name1[PLAYER_NAME_LEN];
+    /* 0x1E */ u8 name2[PLAYER_NAME_LEN];
+    /* 0x26 */ SickPrescription_c prescriptions[5];
+    /* 0x8A */ u8 sick_type;
+    /* 0x8B */ u8 has_prescription;
+    /* 0x8C */ u8 prescription_count;
+    /* 0x8D */ u8 pad[3];
+} animal_sick_info_c;
 
 extern void mNpc_AddNowNpcMax(u8* npc_max);
 extern void mNpc_SubNowNpcMax(u8* npc_max);
@@ -322,6 +350,9 @@ extern void mNpc_ClearAnimalMemory(Anmmem_c* memory, int num);
 extern void mNpc_ClearIslandAnimalMemory(Anmmem_c* memory, int num);
 extern void mNpc_CopyAnimalMemory(Anmmem_c* dst, Anmmem_c* src);
 extern void mNpc_AddFriendship(Anmmem_c* memory, int amount);
+#if VERSION >= VER_DELUXE
+extern int mNpc_GetFriendship(Anmmem_c* memory);
+#endif
 extern int mNpc_CheckFreeAnimalMemory(Anmmem_c* memory);
 extern void mNpc_RenewalAnimalMemory();
 extern int mNpc_GetOldAnimalMemoryIdx(Anmmem_c* memory, int num);
@@ -502,6 +533,55 @@ extern void mNpc_set_addd_edit_bit(int bit);
 extern void mNpc_set_addd_edit_info(int mtype, int disp_add);
 extern void mNpc_SetTalkAnimalIdx_fdebug(AnmPersonalID_c* anm_id);
 extern void mNpc_PrintFriendship_fdebug(gfxprint_t* gfxprint);
+
+/* Deluxe edition */
+extern void mNpc_ClearIslandFurniture();
+extern mActor_name_t mNpc_GetIslandFurniture();
+extern int mNpc_GetRace(ACTOR* actor);
+extern int mNpc_AnimalP2Race(Animal_c* animal);
+extern int mNpc_GetSameRaceNum(u8 race);
+extern int mNpc_GetDefAnimalClothLAttr(AnmPersonalID_c* pid);
+extern int mNpc_GetDefAnimalClothHAttr(AnmPersonalID_c* pid);
+extern int mNpc_GetMaxLooks(Animal_c* animal);
+extern int mNpc_GetMaxLooksAnimal(Animal_c* animal, int skip0, int skip1);
+extern int mNpc_GetTotalFriendshipMinAnimal(Animal_c* animal, int skip0, int skip1);
+extern int mNpc_DecideRemoveAnimalNo_sex(Animal_c* animal, int skip0, int skip1);
+extern int mNpc_DecideRemoveAnimalNo_letter_looks(Animal_c* animal, int skip0, int skip1);
+extern int mNpc_GetRemotenessAnimalIdx(Animal_c* animal, int skip0, int skip1);
+extern int mNpc_SetPresentSong(Animal_c* animal, PersonalID_c* pid, u16 item);
+extern int mNpc_GetSpecies(ACTOR* actor);
+extern u16 mNpc_GetMD(u16 npc_id);
+extern void mNpc_ClearTalkBee();
+extern Animal_c* mNpc_GetLooks2AnimalP(int looks, int skip);
+extern Animal_c* mNpc_GetRace2AnimalP(u8 race, int skip);
+extern int mNpc_GetAnimal2Name(u8* dst, Animal_c* animal);
+extern int mNpc_GetLooks2Name_idx(u8* dst, u8 looks);
+extern int mNpc_GetRace2Name_idx(u8* dst, u8 race);
+extern int mNpc_GetAnimalMemoryForPID(Animal_c* animal, PersonalID_c* pid);
+extern int mNpc_CheckSickAnimal(AnmPersonalID_c* anm_id);
+extern int mNpc_GetSickAnimalIdx_com(animal_sick_info_c* sick);
+extern int mNpc_GetSickAnimalIdx();
+extern int mNpc_GetSickLevel();
+extern void mNpc_ClearSick(animal_sick_info_c* sick);
+extern void mNpc_CompleteRecoverySickAnimal(animal_sick_info_c* sick);
+extern void mNpc_PrescribeForSickAnimal(animal_sick_info_c* sick, PersonalID_c* pid, u8* name);
+extern int mNpc_CheckSoonRecoverySick(animal_sick_info_c* sick);
+extern int mNpc_CheckSickPersonalID(animal_sick_info_c* sick, PersonalID_c* pid);
+extern void mNpc_SetIslandFurniture();
+extern void mNpc_HealSick(animal_sick_info_c* sick);
+extern animal_sick_info_c l_sick_info;
+extern int mNpc_GetHaniwaName(u8* dst, mActor_name_t npc_id);
+extern int mNpc_CheckNpcSet_easy(int bx, int bz, int ut_x, int ut_z, int check_val);
+extern int mNpc_CheckNpcSet_fgcol_easy(mActor_name_t fg_item, u32 attribute, int check_val);
+extern int mNpc_check_monument_in_block(int bx, int bz);
+extern int mNpc_check_monument_in_npc_house_block(ACTOR* actor);
+struct npc_draw_data_s; /* forward declaration */
+extern struct npc_draw_data_s* mNpc_GetNPCDrawDataBufOnly(u16 npc_id);
+extern struct npc_draw_data_s* mNpc_GetNPCTex(u16 npc_id);
+extern struct npc_draw_data_s* mNpc_LoadNPCTex(u16 npc_id, struct npc_draw_data_s* dst);
+extern struct npc_draw_data_s* mNpc_LoadNPCTexAtIdx(u16 npc_id, int idx);
+extern void mNpc_ResetNPCTexBuf();
+extern void mNpc_UpdateNPCTexDataPointers(struct npc_draw_data_s* draw_data);
 
 #ifdef __cplusplus
 }

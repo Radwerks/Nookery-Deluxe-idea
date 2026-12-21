@@ -13,6 +13,7 @@
 #include "sys_matrix.h"
 #include "m_needlework_ovl.h"
 #include "m_editEndChk_ovl.h"
+#include "m_font.h"
 
 #define mDE_POS_MIN 0
 #define mDE_POS_MAX 31
@@ -3235,3 +3236,43 @@ void mDE_design_ovl_construct(Submenu* submenu) {
 void mDE_design_ovl_destruct(Submenu* submenu) {
     submenu->overlay->design_ovl = NULL;
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: draw a number on screen (268B).
+ * Renders a numeric value at the given screen coordinates
+ * using the font system, used for design overlay UI display. */
+void mDE_draw_number(GRAPH* graph, f32 x, f32 y, u32 num) {
+    u8 str[12];
+    int figure = 8;
+    int len;
+    Gfx* gfx;
+    rgba_t color;
+    xy_t pos;
+    xy_t scale;
+    mFontSentence sentence;
+
+    len = mFont_UnintToString(str, figure, num, 0, TRUE, FALSE, FALSE);
+
+    color.r = 255;
+    color.g = 255;
+    color.b = 255;
+    color.a = 255;
+
+    pos.x = x;
+    pos.y = y;
+
+    scale.x = 1.0f;
+    scale.y = 1.0f;
+
+    OPEN_DISP(graph);
+
+    gfx = NOW_FONT_DISP;
+
+    mFontSentence_set(&sentence, str, len, 0, &pos, mFont_LineType_Top, &scale, &color, 0, 0, 0, 0, 0);
+    mFontSentence_gppDraw(&sentence, (GAME*)graph, &gfx);
+
+    NOW_FONT_DISP = gfx;
+
+    CLOSE_DISP(graph);
+}
+#endif /* VER_DELUXE */

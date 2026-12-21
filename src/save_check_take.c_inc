@@ -32,8 +32,11 @@ static int sChk_board_save_check() {
 static int sChk_weather_save_check() {
     u32 weather = mEnv_SAVE_GET_WEATHER_TYPE(Save_Get(weather));
     u32 intensity = mEnv_SAVE_GET_WEATHER_INTENSITY(Save_Get(weather));
-
+#if VERSION >= VER_DELUXE
+    if (intensity >= mEnv_WEATHER_INTENSITY_NUM || weather >= mEnv_WEATHER_NUM) {
+#else
     if (intensity >= mEnv_WEATHER_INTENSITY_NUM || weather >= mEnv_WEATHER_LEAVES) {
+#endif
         mFRm_ERRORLINE(141);
         return TRUE;
     } else {

@@ -4,6 +4,7 @@
 #include "ac_boat_demo.h"
 #include "sys_matrix.h"
 #include "m_msg.h"
+#include "m_bgm.h"
 #include "libultra/libultra.h"
 #include "GBA2/gba2.h"
 #include "m_ledit_ovl.h"

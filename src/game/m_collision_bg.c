@@ -1965,3 +1965,57 @@ extern void mCoBG_VirtualBGCheck(xyz_t* rev_pos_p, mCoBG_Check_c* bg_check, cons
     mCoBG_BgCheckControll(rev_pos_p, actorx, range, ground_dist, attr_wall, rev_type, check_type);
     *bg_check = actorx->bg_collision_check;
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: insertion sort for float array (104B).
+ * Sorts an array of floats in ascending order using insertion sort. */
+extern void mCoBG_InsertionSortFloat(f32* arr, int count) {
+    int i;
+    int j;
+    f32 key;
+
+    for (i = 1; i < count; i++) {
+        key = arr[i];
+        j = i - 1;
+
+        while (j >= 0 && arr[j] > key) {
+            arr[j + 1] = arr[j];
+            j--;
+        }
+
+        arr[j + 1] = key;
+    }
+}
+
+/* Deluxe: new circle defence wall index calculation (448B).
+ * Computes wall collision indices for circular defence walls,
+ * checking two unit vectors and determining which walls the
+ * actor is contacting based on position and movement direction. */
+extern int mCoBG_CircleDefenceWallIdx_new(int idx0, int idx1, mCoBG_unit_vec_info_c* vec0, mCoBG_unit_vec_info_c* vec1) {
+    f32 dot0, dot1;
+    f32 dx, dz;
+    int result = -1;
+
+    if (vec0 == NULL || vec1 == NULL) {
+        return -1;
+    }
+
+    dx = vec1->start[0] - vec0->start[0];
+    dz = vec1->start[1] - vec0->start[1];
+
+    dot0 = dx * vec0->normal[0] + dz * vec0->normal[1];
+    dot1 = dx * vec1->normal[0] + dz * vec1->normal[1];
+
+    if (dot0 > 0.0f && dot1 < 0.0f) {
+        result = idx0;
+    } else if (dot0 < 0.0f && dot1 > 0.0f) {
+        result = idx1;
+    } else if (dot0 >= 0.0f) {
+        result = idx0;
+    } else {
+        result = idx1;
+    }
+
+    return result;
+}
+#endif /* VER_DELUXE */

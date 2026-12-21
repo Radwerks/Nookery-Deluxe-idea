@@ -3990,6 +3990,540 @@ static int mCD_EraseLand_ChangeErrCode(int err_code) {
     return err_code;
 }
 
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Background get-this-land slot (Deluxe).
+ *
+ * Checks both memory card slots to find one containing this land's save data.
+ * Iterates slot A then slot B; returns SUCCESS on first match.
+ */
+static int mCD_GetThisLandSlot_bg(mCD_memMgr_c* mgr) {
+    mCD_memMgr_card_info_c* card_info = mgr->cards;
+    Save_t* buf_save = (Save_t*)mgr->workArea;
+    int res = mCD_RESULT_ERROR;
+    u8 _0010 = mgr->_0010;
+    int chan;
+    int i;
+
+    if (_0010 & 1) {
+        chan = 1;
+    } else {
+        chan = 0;
+    }
+
+    card_info = &mgr->cards[chan];
+
+    if (buf_save != NULL && card_info->workArea != NULL) {
+        int t_res = mCD_CheckThisLandSlot(&card_info->result, &card_info->game_result, chan, buf_save);
+
+        if (t_res == mCD_RESULT_SUCCESS) {
+            mgr->chan = chan;
+            card_info->game_result = mCD_TRANS_ERR_NONE;
+            res = mCD_RESULT_SUCCESS;
+        } else {
+            mgr->_0010 |= 1 << chan;
+            if (card_info->game_result == mCD_TRANS_ERR_NOCARD || t_res == mCD_RESULT_ERROR) {
+                card_info->game_result = mCD_TransErrorCode(card_info->result);
+            }
+        }
+    } else {
+        _0010 |= 1 << chan;
+        mgr->_0010 = _0010;
+        res = mCD_RESULT_ERROR;
+    }
+
+    if (mgr->_0010 == 0b11 && res == mCD_RESULT_BUSY) {
+        mCD_GetHighPriority_common(mgr, mgr->cards[0].game_result, mgr->cards[1].game_result);
+        res = mCD_RESULT_ERROR;
+    }
+
+    return res;
+}
+
+/**
+ * @brief Common repair land operation (76B).
+ *
+ * Unified wrapper around the existing repair_land logic for Deluxe card ops.
+ * Advances fileInfo->proc on success.
+ */
+static int mCD_common_repair_land(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    int res = mCD_RESULT_BUSY;
+
+    if (mCD_repair_land(mgr)) {
+        fileInfo->proc++;
+        res = mCD_RESULT_SUCCESS;
+    }
+
+    return res;
+}
+
+/**
+ * @brief Common get area operation (40B).
+ *
+ * Wrapper that calls mCD_bg_get_area_common with the main file type and
+ * normal save sound effect.
+ */
+static int mCD_common_get_area(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    SoftResetEnable = FALSE;
+    return mCD_bg_get_area_common(mgr, fileInfo, mCD_FILE_SAVE_MAIN, mCD_HOME_SFX_NORMAL);
+}
+
+/**
+ * @brief Common get slot operation (192B).
+ *
+ * Retrieves the appropriate save slot for card operations.
+ * Handles both new-save and existing-save paths, including
+ * no-land-code validation and land-slot lookup.
+ */
+static int mCD_common_get_slot(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    int res = mCD_RESULT_BUSY;
+
+    if (mgr->cards[0].workArea != NULL && mgr->cards[1].workArea != NULL && mgr->workArea != NULL) {
+        if (Save_Get(save_exist) == FALSE) {
+            if (mCD_CheckInitProtectCode(&l_keep_noLandCode) == FALSE &&
+                mCD_CheckProtectCode(l_keep_noLandCode.code) == TRUE) {
+                int slot_res = mCD_GetNoLandSlot_bg(mgr);
+
+                if (slot_res == mCD_RESULT_SUCCESS) {
+                    mgr->land_saved = Save_Get(save_exist);
+                    fileInfo->proc++;
+                    res = mCD_RESULT_SUCCESS;
+                } else if (slot_res == mCD_RESULT_ERROR) {
+                    res = mCD_RESULT_ERROR;
+                }
+            } else {
+                fileInfo->proc++;
+                res = mCD_RESULT_SUCCESS;
+            }
+        } else {
+            int slot_res = mCD_GetThisLandSlot_bg(mgr);
+
+            if (slot_res == mCD_RESULT_SUCCESS) {
+                mgr->land_saved = Save_Get(save_exist);
+                fileInfo->proc++;
+                res = mCD_RESULT_SUCCESS;
+            } else if (slot_res == mCD_RESULT_ERROR) {
+                res = mCD_RESULT_ERROR;
+            }
+        }
+    }
+
+    return res;
+}
+
+/**
+ * @brief Common set data operation (200B).
+ *
+ * Prepares the save buffer with current game state: clears reset code,
+ * removes wisp spirits, sets copy protection, computes checksums.
+ */
+static int mCD_common_set_data(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    Save_t* save = (Save_t*)mgr->workArea;
+    Private_c* priv;
+    int _04 = fileInfo->_04;
+    int copy_protect;
+    mActor_name_t* pockets_p;
+    int i;
+
+    if (save != NULL) {
+        bzero(save, mgr->workArea_size);
+        priv = Now_Private;
+        mCkRh_SavePlayTime(Common_Get(player_no));
+
+        if (_04 == 0) {
+            mCD_ClearResetCode();
+            mAGrw_ClearMoneyStoneShineGround();
+        } else if (mCD_CheckResetCode(priv) == TRUE) {
+            mCD_SetResetCode(priv);
+        }
+
+        if (_04 == 0 && priv != NULL) {
+            pockets_p = priv->inventory.pockets;
+
+            for (i = 0; i < mPr_POCKETS_SLOT_COUNT; i++) {
+                if (ITEM_IS_WISP(*pockets_p)) {
+                    mPr_SetPossessionItem(priv, i, EMPTY_NO, mPr_ITEM_COND_NORMAL);
+                }
+
+                pockets_p++;
+            }
+        }
+
+        Save_Set(save_exist, TRUE);
+        copy_protect = mCD_get_land_copyProtect();
+        Common_Set(copy_protect, copy_protect);
+        Save_Set(copy_protect, copy_protect);
+        Save_Set(travel_hard_time, lbRTC_HardTime());
+        bcopy(&Common_Get(save).save, save, SAVE_T_COPY_SIZE);
+        save->save_check.version = mFRm_VERSION;
+        mFRm_SetSaveCheckData(&save->save_check);
+        save->save_check.checksum = mFRm_GetFlatCheckSum((u16*)save, sizeof(Save), save->save_check.checksum);
+        mgr->loaded_file_type = mCD_FILE_SAVE_MAIN;
+        mgr->workArea_size = mCD_get_size(mgr->loaded_file_type);
+        fileInfo->proc++;
+        return mCD_RESULT_SUCCESS;
+    } else {
+        return mCD_RESULT_ERROR;
+    }
+}
+
+/**
+ * @brief Common set others data operation (452B).
+ *
+ * Prepares the "others" save data (banner, icon, mail, originals, diary)
+ * in the work area buffer for writing to card.
+ */
+static int mCD_common_set_others(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    // clang-format off
+    static int icon_fileNo[] = {
+        RESOURCE_EKI1, RESOURCE_EKI1_2, RESOURCE_EKI1_3, RESOURCE_EKI1_4, RESOURCE_EKI1_5,
+        RESOURCE_EKI2, RESOURCE_EKI2_2, RESOURCE_EKI2_3, RESOURCE_EKI2_4, RESOURCE_EKI2_5,
+        RESOURCE_EKI3, RESOURCE_EKI3_2, RESOURCE_EKI3_3, RESOURCE_EKI3_4, RESOURCE_EKI3_5,
+    };
+
+    static int banner_fileNo[] = { RESOURCE_MURA_SPRING, RESOURCE_MURA_SUMMER, RESOURCE_MURA_FALL, RESOURCE_MURA_WINTER };
+    // clang-format on
+
+    u8* data_p = (u8*)mgr->workArea;
+    size_t data_size;
+
+    if (data_p != NULL) {
+        bzero(data_p, OTHERS_SIZE);
+        bcopy(l_comment_0_str, data_p, sizeof(l_comment_0_str));
+        mCD_get_land_comment1((char*)data_p + sizeof(l_comment_0_str), Save_Get(land_info).name);
+        data_p = mCD_set_bti_data(data_p + CARD_COMMENT_SIZE, banner_fileNo[Common_Get(time.season)], 0xC00, 1, 0x200);
+        data_p = mCD_set_bti_data(data_p, icon_fileNo[Save_Get(station_type)], 0x400, 1, 0x200) + 32;
+
+        {
+            mCD_keep_mail_c* mail = (mCD_keep_mail_c*)data_p;
+
+            mCD_save_data_aram_to_main(mail, l_aram_real_size_32_table[mCD_ARAM_DATA_MAIL], mCD_ARAM_DATA_MAIL);
+            mail->landid = Save_Get(land_info).id;
+            mail->checksum = mFRm_GetFlatCheckSum((u16*)mail, l_aram_real_size_32_table[mCD_ARAM_DATA_MAIL], mail->checksum);
+            data_p += l_aram_real_size_32_table[mCD_ARAM_DATA_MAIL];
+            data_size = (sizeof(MemcardHeader_c) + 32) + l_aram_real_size_32_table[mCD_ARAM_DATA_MAIL];
+        }
+
+        {
+            mCD_keep_original_c* original = (mCD_keep_original_c*)data_p;
+
+            mCD_save_data_aram_to_main(original, l_aram_real_size_32_table[mCD_ARAM_DATA_ORIGINAL], mCD_ARAM_DATA_ORIGINAL);
+            original->landid = Save_Get(land_info).id;
+            original->checksum = mFRm_GetFlatCheckSum((u16*)original, l_aram_real_size_32_table[mCD_ARAM_DATA_ORIGINAL],
+                                                      original->checksum);
+            data_p += l_aram_real_size_32_table[mCD_ARAM_DATA_ORIGINAL];
+            data_size += l_aram_real_size_32_table[mCD_ARAM_DATA_ORIGINAL];
+        }
+
+        {
+            mCD_keep_diary_c* diary = (mCD_keep_diary_c*)data_p;
+
+            mCD_save_data_aram_to_main(diary, l_aram_real_size_32_table[mCD_ARAM_DATA_DIARY], mCD_ARAM_DATA_DIARY);
+            diary->checksum = mFRm_GetFlatCheckSum((u16*)diary, l_aram_real_size_32_table[mCD_ARAM_DATA_DIARY],
+                                                   diary->checksum);
+            data_size += l_aram_real_size_32_table[mCD_ARAM_DATA_DIARY];
+        }
+
+        data_size = mCD_ALIGN_SECTORSIZE(data_size);
+        mgr->workArea_size = data_size;
+        fileInfo->proc++;
+        return mCD_RESULT_SUCCESS;
+    }
+
+    return mCD_RESULT_ERROR;
+}
+
+/**
+ * @brief Erase common data on error before finish (52B).
+ *
+ * Error cleanup handler invoked when a card operation fails before
+ * the final completion step. Frees work areas and reports error.
+ */
+static void mCD_erase_common_on_error_before_finish(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo, s32* result_ptr) {
+    *result_ptr = mCD_TRANS_ERR_IOERROR;
+    sAdo_SysLevStop(NA_SE_47);
+    mCD_ClearMemMgr_com2(mgr);
+}
+
+/**
+ * @brief Card runner config for the generic card op runner.
+ */
+typedef struct card_runner_config_s {
+    mCD_SAVEHOME_PROC proc;
+    int error_handler_type;
+} card_runner_config_c;
+
+/**
+ * @brief Run a generic card operation in background (672B).
+ *
+ * Executes a sequence of card operation steps defined by a config table.
+ * Each step is a function pointer that returns BUSY/SUCCESS/ERROR.
+ * On error, invokes the appropriate cleanup handler.
+ *
+ * @param mgr Card memory manager
+ * @param config Array of card runner configs (proc + error type)
+ * @param proc_count Array of step counts per phase
+ * @param result_ptr Pointer to store final result
+ */
+static int mCD_run_card_op_bg(mCD_memMgr_c* mgr, const card_runner_config_c* config, const int* proc_count, s32* result_ptr) {
+    mCD_memMgr_card_info_c* cardInfo;
+    mCD_memMgr_fileInfo_c* fileInfo = &mgr->save_home_info;
+    int ret = mCD_TRANS_ERR_BUSY;
+    u8 proc = (u8)fileInfo->proc;
+
+    if (proc < *proc_count) {
+        int res = config[proc].proc(mgr, fileInfo);
+
+        if (res == mCD_RESULT_SUCCESS) {
+            if (fileInfo->proc >= *proc_count) {
+                /* Operation complete */
+                *result_ptr = mCD_TRANS_ERR_NONE;
+                sAdo_SysLevStop(NA_SE_47);
+                mCD_ClearMemMgr_com2(mgr);
+                ret = mCD_TRANS_ERR_NONE;
+            }
+        } else if (res == mCD_RESULT_ERROR) {
+            cardInfo = &mgr->cards[mgr->chan >= 0 ? mgr->chan : 0];
+
+            if (cardInfo->game_result != mCD_TRANS_ERR_NONE) {
+                ret = cardInfo->game_result;
+            } else {
+                ret = mCD_TRANS_ERR_IOERROR;
+            }
+
+            mCD_erase_common_on_error_before_finish(mgr, fileInfo, result_ptr);
+        }
+    } else {
+        *result_ptr = mCD_TRANS_ERR_NONE;
+        ret = mCD_TRANS_ERR_NONE;
+    }
+
+    return ret;
+}
+
+/**
+ * @brief EraseLand background delete file (92B).
+ *
+ * Deletes the land save file from the memory card during a land erase
+ * operation. Uses mCD_erase_file_bg for asynchronous deletion.
+ */
+static int mCD_EraseLand_bg_delete_file(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    mCD_memMgr_card_info_c* card_info;
+    int res;
+    int chan = mgr->chan;
+
+    if (chan != -1) {
+        card_info = &mgr->cards[chan];
+        res = mCD_erase_file_bg(mCD_file_name, chan, &card_info->result);
+        card_info->game_result = mCD_TransErrorCode(card_info->result);
+
+        if (res == mCD_RESULT_SUCCESS) {
+            fileInfo->proc++;
+        }
+    } else {
+        res = mCD_RESULT_ERROR;
+    }
+
+    return res;
+}
+
+/**
+ * @brief ErasePassport setup handler (12B).
+ *
+ * Initializes the erase passport operation by storing the parameter
+ * into the fileInfo structure. Follows the same pattern as
+ * mCD_SaveHome_setup.
+ */
+static void mCD_ErasePassport_setup(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* finfo, int param) {
+    finfo->_04 = param;
+}
+
+/**
+ * @brief SaveErasePlayer background write main (76B).
+ *
+ * Writes the main save data during a player erase operation.
+ * Advances the loaded file type to backup after successful write.
+ */
+static int mCD_SaveErasePlayer_bg_write_main(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    int ret = mCD_write_common(mgr);
+
+    if (ret == mCD_RESULT_SUCCESS) {
+        mgr->loaded_file_type = mCD_FILE_SAVE_MAIN_BAK;
+        fileInfo->proc++;
+    }
+
+    return ret;
+}
+
+/**
+ * @brief InitGameStart setup handler (28B).
+ *
+ * Initializes the game start operation by setting up the fileInfo
+ * fields from the parameter array. The param array contains
+ * {player_no, card_private_idx, start_cond}.
+ */
+static void mCD_InitGameStart_setup(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* finfo, const int* param) {
+    finfo->_04 = param[0];
+    finfo->fileNo = param[1];
+    finfo->chan = param[2];
+}
+
+/**
+ * @brief InitGameStart error handler before finish (256B).
+ *
+ * Handles errors during the InitGameStart card operation. Checks
+ * for special _01A0 flag, resolves error codes from card info,
+ * clears NPC data on error, and restores copy protection if needed.
+ */
+static void mCD_InitGameStart_on_error_before_finish(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* finfo, s32* result_ptr) {
+    int ret;
+    mCD_memMgr_card_info_c* cardInfo;
+
+    if (mgr->_01A0 == 1) {
+        *result_ptr = mCD_TRANS_ERR_NONE;
+        mgr->copy_protect = -1;
+    } else {
+        int cur_chan = mgr->chan;
+
+        if (cur_chan == mCD_SLOT_A || cur_chan == mCD_SLOT_B) {
+            cardInfo = &mgr->cards[cur_chan];
+            ret = cardInfo->game_result;
+            if (ret == mCD_TRANS_ERR_NONE) {
+                ret = mCD_TRANS_ERR_IOERROR;
+            }
+
+            bzero(Common_Get(npclist), sizeof(Common_Get(npclist)));
+            bzero(Common_Get(island_npclist), sizeof(Common_Get(island_npclist)));
+            bzero(Common_Get(npc_schedule), sizeof(Common_Get(npc_schedule)));
+        } else {
+            ret = mCD_TRANS_ERR_IOERROR;
+        }
+
+        if (mgr->copy_protect != -1 && finfo->proc <= 8) {
+            Common_Set(copy_protect, mgr->copy_protect);
+        }
+
+        *result_ptr = ret;
+    }
+}
+
+/**
+ * @brief InitGameStart combined error/success handler (60B).
+ *
+ * Common cleanup handler called after InitGameStart completes
+ * (either success or error). Stops the save SFX, clears the
+ * memory manager, and loads famicom file data on success.
+ */
+static void mCD_InitGameStart_on_error_or_success(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* finfo, int success) {
+    sAdo_SysLevStop(NA_SE_47);
+    mCD_ClearMemMgr_com2(mgr);
+
+    if (success) {
+        mCD_load_famicom_file();
+    }
+}
+
+/**
+ * @brief InitGameStart success handler (32B).
+ *
+ * Called when InitGameStart completes successfully.
+ * Clears the memory manager and loads famicom file data.
+ */
+static void mCD_InitGameStart_on_success(mCD_memMgr_c* mgr) {
+    mCD_ClearMemMgr_com2(mgr);
+    mCD_load_famicom_file();
+}
+
+/**
+ * @brief InitGameStart error code converter (64B).
+ *
+ * Converts internal error codes to user-facing error codes for
+ * the InitGameStart operation. Same logic as mCD_GameStart_ChangeErrCode
+ * but as a Deluxe standalone function.
+ */
+static int mCD_InitGameStart_ChangeErrCode(int err_code) {
+    switch (err_code) {
+        case mCD_TRANS_ERR_BROKEN_WRONGENCODING:
+        case mCD_TRANS_ERR_REPAIR:
+        case mCD_TRANS_ERR_TOWN_INVALID:
+        case mCD_TRANS_ERR_16:
+        case mCD_TRANS_ERR_GENERIC:
+            err_code = mCD_TRANS_ERR_IOERROR;
+            break;
+
+        case mCD_TRANS_ERR_NO_SPACE:
+        case mCD_TRANS_ERR_OTHER_TOWN:
+            err_code = mCD_TRANS_ERR_NOCARD;
+            break;
+    }
+
+    return err_code;
+}
+
+/**
+ * @brief SaveStation NextLand repair land (116B).
+ *
+ * Repairs land data during a station NextLand save. After repair,
+ * swaps the channel and validates the land ID. On validation failure,
+ * sets a CORRUPT error code.
+ */
+static int mCD_SaveStation_NextLand_repair_land(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
+    int ret = mCD_RESULT_BUSY;
+
+    if (mCD_repair_land(mgr)) {
+        Save_t* save = (Save_t*)mgr->workArea;
+
+        mgr->chan = ~mgr->chan & 1;
+        mgr->loaded_file_type = mCD_FILE_SAVE_MAIN;
+        mgr->workArea_size = mCD_get_size(mgr->loaded_file_type);
+
+        if (save != NULL && mLd_CheckId(save->land_info.id) == TRUE) {
+            fileInfo->proc++;
+            ret = mCD_RESULT_SUCCESS;
+        } else {
+            fileInfo->_04 = mCD_TRANS_ERR_CORRUPT;
+            ret = mCD_RESULT_ERROR;
+        }
+    }
+
+    return ret;
+}
+
+/**
+ * @brief SaveStation Passport error handler before finish (196B).
+ *
+ * Handles errors during the SaveStation Passport card operation.
+ * Checks for special _01A0 flag, restores private data if the
+ * player was removed, and restores copy protection if needed.
+ */
+static void mCD_SaveStation_Passport_on_error_before_finish(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* finfo, s32* result_ptr) {
+    int ret;
+
+    if (mgr->_01A0 == 1) {
+        mgr->copy_protect = -1;
+        *result_ptr = mCD_TRANS_ERR_NONE;
+    } else {
+        ret = finfo->_04;
+        if (ret == 0) {
+            ret = mCD_TRANS_ERR_IOERROR;
+        }
+
+        if (mgr->_0198 == 1 && Now_Private != NULL) {
+            Now_Private->exists = TRUE;
+            mCD_ReplaceKeep(Now_Private, &mgr->private_item);
+        }
+
+        if (mgr->copy_protect != -1 && finfo->proc < 12) {
+            Common_Set(copy_protect, mgr->copy_protect);
+        }
+
+        *result_ptr = ret;
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static int mCD_EraseLand_bg_get_area(mCD_memMgr_c* mgr, mCD_memMgr_fileInfo_c* fileInfo) {
     return mCD_bg_get_area_common(mgr, fileInfo, mCD_FILE_SAVE_MAIN, 1);
 }

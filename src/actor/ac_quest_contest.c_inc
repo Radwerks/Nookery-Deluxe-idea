@@ -152,6 +152,23 @@ static int aQMgr_actor_check_fin_contest_letter(mQst_base_c* quest_info, Animal_
     return res;
 }
 
+/* Deluxe: Check if sick villager quest is finished (medicine delivered) */
+static int aQMgr_actor_check_fin_contest_sick(mQst_base_c* quest_info, Animal_c* animal) {
+    int res = FALSE;
+
+    if (animal != NULL && quest_info != NULL) {
+        mQst_contest_c* contest = (mQst_contest_c*)quest_info;
+
+        if (quest_info->progress == 1 &&
+            mPr_NullCheckPersonalID(&contest->player_id) == FALSE &&
+            mPr_CheckCmpPersonalID(&contest->player_id, &Common_Get(now_private)->player_ID) == TRUE) {
+            res = TRUE;
+        }
+    }
+
+    return res;
+}
+
 static void aQMgr_save_contest_flower(aQMgr_regist_c* regist) {
     mQst_contest_c* contest = (mQst_contest_c*)regist->quest_info;
     Anmhome_c* home = &Save_Get(animals[regist->animal_idx]).home_info;
@@ -173,7 +190,10 @@ static void aQMgr_save_contest(aQMgr_regist_c* regist) {
         &aQMgr_save_contest_flower,
         (aQMgr_CONTEST_SAVE_PROC)&none_proc1,
         (aQMgr_CONTEST_SAVE_PROC)&none_proc1,
+        (aQMgr_CONTEST_SAVE_PROC)&none_proc1,
+#if VERSION >= VER_DELUXE
         (aQMgr_CONTEST_SAVE_PROC)&none_proc1
+#endif
     };
 
     (*save_proc[contest_kind])(regist);

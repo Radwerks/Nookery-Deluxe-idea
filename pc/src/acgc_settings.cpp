@@ -240,6 +240,7 @@ UserSettings::Enhancements::Enhancements(borealis::config::Registry& registry)
       disableShopVisitorRequirement(registry, "gameplay.disableShopVisitorRequirement", false),
       borderlessAcres(registry, "gameplay.borderlessAcres", true),
       pillarboxNes(registry, "gameplay.pillarboxNes", true), fastText(registry, "gameplay.fastText", true),
+      skipIntroChores(registry, "gameplay.skipIntroChores", false),
       travelMoveOutChance(registry, "gameplay.travelMoveOutChance", TravelMoveOutChance::Default)
 {
 }
@@ -343,6 +344,7 @@ void apply_settings_bridge(bool refreshGameplay)
     g_pc_settings.borderless_acres = current.enhancements.borderlessAcres.get() ? 1 : 0;
     g_pc_settings.nes_aspect = current.enhancements.pillarboxNes.get() ? 1 : 0;
     g_pc_settings.fast_text = current.enhancements.fastText.get() ? 1 : 0;
+    g_pc_settings.skip_intro_chores = current.enhancements.skipIntroChores.get() ? 1 : 0;
     switch (current.enhancements.travelMoveOutChance.get()) {
         case TravelMoveOutChance::Ten:
             g_pc_settings.travel_move_out_chance = 10;

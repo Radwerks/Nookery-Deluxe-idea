@@ -2151,3 +2151,155 @@ extern void mIV_inventory_ovl_destruct(Submenu* submenu) {
     cKF_SkeletonInfo_R_dt(&inv_ovl->item_keyframe);
     submenu->overlay->inventory_ovl = NULL;
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Draw cracker item shape (32B).
+ *
+ * Renders the cracker (party popper) item model in the player's hand
+ * on the inventory screen.
+ */
+static void mIV_pl_shape_item_draw_cracker(Submenu* submenu, GAME* game) {
+    int shape_idx = mIV_Get_player_item_shape_index(submenu->overlay->segment.player_item_anime_idx);
+    Gfx* gfx = (Gfx*)mPlib_Get_Item_DataPointer(shape_idx);
+
+    if (gfx != NULL) {
+        OPEN_DISP(game->graph);
+
+        gSPDisplayList(NEXT_POLY_OPA_DISP, gfx);
+
+        CLOSE_DISP(game->graph);
+    }
+}
+
+/**
+ * @brief Clear inventory tags (52B).
+ *
+ * Resets all tag entries in the tag overlay to TYPE_NONE
+ * and clears the selection/return tag indices.
+ */
+extern void mIV_clear_tags(Submenu* submenu) {
+    mTG_Ovl_c* tag_ovl = submenu->overlay->tag_ovl;
+    mTG_tag_c* tag = tag_ovl->tags;
+    int i;
+
+    for (i = 0; i < mTG_TAG_NUM; i++) {
+        tag->type = mTG_TYPE_NONE;
+        tag++;
+    }
+
+    tag_ovl->sel_tag_idx = -1;
+    tag_ovl->ret_tag_idx = -1;
+}
+
+/**
+ * @brief Wait state for warning overlay (104B).
+ *
+ * Inventory overlay wait handler when a warning submenu is active.
+ * Continues player shape animation and waits for the warning to close
+ * before transitioning back to play state.
+ */
+static void mIV_move_Wait_warning_ovl(Submenu* submenu, mSM_MenuInfo_c* menu_info, mSM_MenuInfo_c* next_menu_info) {
+    mIV_pl_shape_move(submenu);
+
+    if (next_menu_info->proc_status == mSM_OVL_PROC_MOVE &&
+        next_menu_info->next_proc_status == mSM_OVL_PROC_END) {
+        menu_info->proc_status = mSM_OVL_PROC_PLAY;
+        submenu->overlay->tag_ovl->init_tag_data_item_win_proc(submenu);
+    }
+}
+
+/**
+ * @brief Wait state for needlework overlay (236B).
+ *
+ * Inventory overlay wait handler when the needlework (sewing) submenu
+ * is active. Manages the original design flag and handles transitions
+ * between needlework and inventory states.
+ */
+static void mIV_move_Wait_needlework_ovl(Submenu* submenu, mSM_MenuInfo_c* menu_info, mSM_MenuInfo_c* next_menu_info) {
+    mSM_Control_c* ctrl = &submenu->overlay->menu_control;
+    mIV_Ovl_c* inv_ovl = submenu->overlay->inventory_ovl;
+
+    mIV_pl_shape_move(submenu);
+    ctrl->animation_flag = TRUE;
+
+    if (inv_ovl->original_flag) {
+        if (next_menu_info->proc_status == mSM_OVL_PROC_MOVE &&
+            next_menu_info->next_proc_status == mSM_OVL_PROC_END) {
+            submenu->overlay->move_chg_base_proc(menu_info, mSM_MOVE_OUT_RIGHT);
+        }
+    } else if (next_menu_info->proc_status == mSM_OVL_PROC_END) {
+        mTG_Ovl_c* tag_ovl;
+        mTG_tag_c* tag;
+        int i;
+
+        menu_info->proc_status = mSM_OVL_PROC_PLAY;
+        tag_ovl = submenu->overlay->tag_ovl;
+        tag = tag_ovl->tags;
+
+        for (i = 0; i < mTG_TAG_NUM; i++) {
+            tag->type = mTG_TYPE_NONE;
+            tag++;
+        }
+
+        tag_ovl->sel_tag_idx = -1;
+        tag_ovl->ret_tag_idx = -1;
+        inv_ovl->wc_flag = FALSE;
+
+        submenu->overlay->tag_ovl->chg_tag_func_proc(submenu, mTG_TABLE_INVENTORY_WC_ORG, mTG_TYPE_NONE, 0, 0.0f, 0.0f);
+        submenu->overlay->tag_ovl->init_tag_data_item_win_proc(submenu);
+    }
+}
+
+/**
+ * @brief Debug control handler for inventory (296B).
+ *
+ * Processes debug-mode controller inputs on the inventory screen.
+ * Allows item cycling, page switching, slot filling, and other
+ * debug operations when zurumode is enabled.
+ */
+static void mIV_move_debug_controls(Submenu* submenu, mSM_MenuInfo_c* menu_info) {
+    u32 trigger = submenu->overlay->menu_control.trigger;
+    mIV_Ovl_c* inv_ovl = submenu->overlay->inventory_ovl;
+    Private_c* priv = Now_Private;
+    GAME_PLAY* play = (GAME_PLAY*)gamePT;
+
+    if (!ZURUMODE2_ENABLED()) {
+        return;
+    }
+
+    /* L shoulder: fill all empty inventory slots with bells */
+    if ((trigger & BUTTON_L) != 0) {
+        int i;
+
+        for (i = 0; i < mPr_POCKETS_SLOT_COUNT; i++) {
+            if (priv->inventory.pockets[i] == EMPTY_NO) {
+                mPr_SetPossessionItem(priv, i, ITM_MONEY_10000, mPr_ITEM_COND_NORMAL);
+            }
+        }
+    }
+
+    /* R shoulder: clear all inventory slots */
+    if ((trigger & BUTTON_R) != 0) {
+        int i;
+
+        for (i = 0; i < mPr_POCKETS_SLOT_COUNT; i++) {
+            mPr_SetPossessionItem(priv, i, EMPTY_NO, mPr_ITEM_COND_NORMAL);
+        }
+    }
+
+    /* Z button: cycle pages */
+    if ((trigger & BUTTON_Z) != 0) {
+        int page = inv_ovl->page_order[0];
+
+        page++;
+        if (page >= mIV_PAGE_NUM) {
+            page = 0;
+        }
+
+        inv_ovl->page_order[0] = page;
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

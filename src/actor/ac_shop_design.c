@@ -357,6 +357,104 @@ static mActor_name_t aSD_UnitNum2ItemNo(int ux, int uz) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+extern int aSD_SceneNo2ArgData(int scene_no) {
+    if (scene_no == SCENE_SHOP0) {
+        return 0;
+    } else if (scene_no == SCENE_CONVENI) {
+        return 1;
+    } else if (scene_no == SCENE_SUPER) {
+        return 2;
+    } else if (scene_no == SCENE_DEPART) {
+        return 3;
+    }
+
+    return -1;
+}
+
+extern void aSD_SetGaragara(ACTOR* actorx, GAME* game) {
+    GAME_PLAY* play = (GAME_PLAY*)game;
+    int shop_type = aSD_SceneNo2ArgData(Save_Get(scene_no));
+
+    if (Common_Get(tanuki_shop_status) == mSP_TANUKI_SHOP_STATUS_FUKUBIKI && shop_type != -1) {
+        static xyz_t garagara_set_table[] = {
+            { 160.0f, 60.0f, 190.0f },
+            { 240.0f, 60.0f, 190.0f },
+            { 240.0f, 60.0f, 350.0f },
+            { 240.0f, 60.0f, 350.0f },
+            { 160.0f, 60.0f, 180.0f },
+        };
+
+        Actor_info_make_actor(&play->actor_info, game, mAc_PROFILE_GARAGARA,
+                              garagara_set_table[shop_type].x,
+                              garagara_set_table[shop_type].y,
+                              garagara_set_table[shop_type].z, 0, 0, 0, -1, -1, -1, EMPTY_NO, 0, -1, -1);
+    }
+}
+
+extern void aSD_CleanReserve(void) {
+    mActor_name_t* fg_p = mFI_BkNumtoUtFGTop(0, 0);
+    int i;
+
+    if (fg_p != NULL) {
+        for (i = 0; i < UT_TOTAL_NUM; i++) {
+            if (fg_p[i] >= RSV_SHOP_PAPER && fg_p[i] <= RSV_SHOP_SIGNBOARD) {
+                fg_p[i] = RSV_NO;
+            }
+        }
+    }
+}
+
+extern void aSD_SetReserveFG(mActor_name_t* goods_p) {
+    int i;
+
+    for (i = 0; i < mSP_GOODS_COUNT; i++) {
+        if (goods_p[i] != EMPTY_NO) {
+            mActor_name_t reserve_name = aSD_ItemName2ReservePointName(goods_p[i]);
+
+            if (reserve_name != EMPTY_NO) {
+                mSP_SetGoods2ReservedPoint(goods_p[i], reserve_name);
+            }
+        }
+    }
+}
+
+extern void aSD_ChangeSpecialLayout(int scene_no) {
+    SHOP_DESIGN_ACTOR* shop_design;
+    int shop_type = aSD_SceneNo2ArgData(scene_no);
+
+    if (shop_type == -1) {
+        return;
+    }
+
+    if (Common_Get(clip).shop_design_clip != NULL) {
+        shop_design = Common_Get(clip).shop_design_clip->design_actor;
+
+        if (shop_design != NULL) {
+            aSD_GetGoodsInfo(shop_design);
+
+            if (Common_Get(tanuki_shop_status) == mSP_TANUKI_SHOP_STATUS_FUKUBIKI) {
+                aSD_MakeLotteryGoodsFg(Save_Get(shop).lottery_items);
+            } else {
+                aSD_MakeGoodsFg(shop_design->goods_list, shop_design->goods_list_count);
+
+                if (Common_Get(tanuki_shop_status) != mSP_TANUKI_SHOP_STATUS_EVENT) {
+                    aSD_MakeReaGoodsFg(Save_Get(shop).rare_item);
+
+                    if (Common_Get(tanuki_shop_status) == mSP_TANUKI_SHOP_STATUS_HUKUBUKURO_SALE) {
+                        aSD_MakeHukubukuroFg();
+                    } else {
+                        aSD_MakePlantFg();
+                    }
+                }
+            }
+
+            aSD_SetReservedPointFill000();
+        }
+    }
+}
+#endif /* VERSION >= VER_DELUXE */
+
 static int aSD_ReportGoodsSales(int ux, int uz) {
     mActor_name_t item = aSD_UnitNum2ItemNo(ux, uz);
     u32 price = mSP_ItemNo2ItemPrice(item);

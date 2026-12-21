@@ -1,6 +1,8 @@
 #include "evw_anime.h"
 
 #include "m_play.h"
+
+static f64 evw_scroll_phase = 0.0;
 #include "libforest/gbi_extensions.h"
 #include "m_rcp.h"
 
@@ -301,21 +303,130 @@ static void evw_anime_texanime(GAME_PLAY* play, int segment, void* evw_data) {
 
 typedef void (*EVW_ANIME_PROC)(GAME_PLAY*, int, void*);
 
-extern void Evw_Anime_Set(GAME_PLAY* play, EVW_ANIME_DATA* evw_anime_data) {
-    static EVW_ANIME_PROC evw_anime_proc[EVW_ANIME_TYPE_NUM] = {
-        &evw_anime_scroll1,       &evw_anime_scroll2,          &evw_anime_colreg_manual,
-        &evw_anime_colreg_linear, &evw_anime_colreg_nonlinear, &evw_anime_texanime,
-    };
+static EVW_ANIME_PROC evw_anime_proc_table[EVW_ANIME_TYPE_NUM] = {
+    &evw_anime_scroll1,       &evw_anime_scroll2,          &evw_anime_colreg_manual,
+    &evw_anime_colreg_linear, &evw_anime_colreg_nonlinear, &evw_anime_texanime,
+};
 
+extern void Evw_Anime_Set(GAME_PLAY* play, EVW_ANIME_DATA* evw_anime_data) {
     if (evw_anime_data != NULL) {
         int segment = evw_anime_data->segment;
 
         if (segment != 0) {
             do {
                 segment = evw_anime_data->segment;
-                (*evw_anime_proc[evw_anime_data->type])(play, G_MWO_SEGMENT_7 + ABS(segment), evw_anime_data->data_p);
+                (*evw_anime_proc_table[evw_anime_data->type])(play, G_MWO_SEGMENT_7 + ABS(segment), evw_anime_data->data_p);
                 evw_anime_data++;
             } while (segment >= 0);
         }
     }
 }
+
+/* Deluxe: reset scroll phase to zero */
+extern void evw_anime_reset_scroll_phase(void) {
+    evw_scroll_phase = 0.0;
+}
+
+/* Deluxe: add value to scroll phase */
+extern void evw_anime_add_scroll_phase(GAME_PLAY** play_pp) {
+    GAME_PLAY* play = *play_pp;
+    f64 phase = (f64)play->game_frame;
+
+    evw_scroll_phase += phase;
+}
+
+/* Deluxe: get current scroll phase */
+extern f64 evw_anime_get_scroll_phase(void) {
+    return evw_scroll_phase;
+}
+
+/* Deluxe: Evw_Anime_Set variant that temporarily overrides game_frame */
+extern void Evw_Anime_Set_Param(GAME_PLAY* play, EVW_ANIME_DATA* evw_anime_data, u32 frame) {
+    u32 saved_frame = play->game_frame;
+    play->game_frame = frame;
+    Evw_Anime_Set(play, evw_anime_data);
+    play->game_frame = saved_frame;
+}
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Lagrange interpolation for integer values.
+ *
+ * Performs Lagrange polynomial interpolation over a set of keyframe-value
+ * pairs and returns an integer result. Same algorithm as RagrangeInt but
+ * with corrected naming and integer return type.
+ *
+ * @param num_keyframes Number of keyframe-value pairs.
+ * @param keyframes Array of keyframe positions (float).
+ * @param values Array of values at each keyframe (float).
+ * @param now_frame Current frame to evaluate.
+ * @return Interpolated integer value.
+ */
+static int LagrangeInt(int num_keyframes, f32* keyframes, f32* values, f32 now_frame) {
+    return (int)RagrangeInt(num_keyframes, keyframes, values, now_frame);
+}
+
+/**
+ * @brief Lagrange interpolation for color channel values.
+ *
+ * Performs Lagrange polynomial interpolation and clamps the result
+ * to the u8 range for use as a color component.
+ *
+ * @param num_keyframes Number of keyframe-value pairs.
+ * @param keyframes Array of keyframe positions (float).
+ * @param values Array of values at each keyframe (float).
+ * @param now_frame Current frame to evaluate.
+ * @return Interpolated u8 color value.
+ */
+static u8 LagrangeInt_Color(int num_keyframes, f32* keyframes, f32* values, f32 now_frame) {
+    int val = (int)RagrangeInt(num_keyframes, keyframes, values, now_frame);
+
+    if (val < 0) {
+        val = 0;
+    } else if (val > 255) {
+        val = 255;
+    }
+
+    return (u8)val;
+}
+
+/**
+ * @brief Scroll animation frame processing for single-texture scroll.
+ *
+ * Computes the scroll offset using the accumulated scroll phase
+ * instead of the raw game frame, enabling smooth phase-based scrolling.
+ *
+ * @param play Pointer to the game play state.
+ * @param scroll Pointer to the scroll animation data.
+ * @return Pointer to the generated Gfx display list.
+ */
+static Gfx* evw_anime_scroll1_frame(GAME_PLAY* play, const EVW_ANIME_SCROLL* scroll) {
+    int scroll_x = (int)(scroll->x * evw_scroll_phase);
+    int scroll_y = (int)(scroll->y * evw_scroll_phase);
+
+    return tex_scroll2_dolphin(play->game.graph, scroll_x, -scroll_y, scroll->width, scroll->height);
+}
+
+/**
+ * @brief Scroll animation frame processing for dual-texture scroll.
+ *
+ * Computes scroll offsets for two texture layers using the accumulated
+ * scroll phase for smooth phase-based scrolling.
+ *
+ * @param play Pointer to the game play state.
+ * @param scrolls Pointer to an array of two scroll animation data entries.
+ * @return Pointer to the generated Gfx display list.
+ */
+static Gfx* evw_anime_scroll2_frame(GAME_PLAY* play, const EVW_ANIME_SCROLL* scrolls) {
+    int x0 = (int)(scrolls[0].x * evw_scroll_phase);
+    int y0 = (int)(scrolls[0].y * evw_scroll_phase);
+
+    int x1 = (int)(scrolls[1].x * evw_scroll_phase);
+    int y1 = (int)(scrolls[1].y * evw_scroll_phase);
+
+    return two_tex_scroll_dolphin(play->game.graph, 0, x0, -y0, scrolls[0].width, scrolls[0].height, 1, x1, -y1,
+                                  scrolls[1].width, scrolls[1].height);
+}
+
+#endif /* VERSION >= VER_DELUXE */

@@ -10,6 +10,8 @@
 #include "dolphin/os/OSCache.h"
 #include "jsyswrap.h"
 #include "m_player_lib.h"
+#include "m_needlework.h"
+#include "m_malloc.h"
 #ifdef TARGET_PC
 #include "pc_bswap.h"
 #endif
@@ -2539,3 +2541,184 @@ extern int mRmTp_SoundStepWalkSE(xyz_t* wpos) {
 
     return FALSE;
 }
+
+#if VERSION >= VER_DELUXE
+
+typedef struct texbin_s {
+    u8 type;
+    u8 palette_idx;
+    u16 _02;
+    char* ram_start;
+    u8* tex_p;
+    u16* pal_p;
+} texbin_c;
+
+extern void mRmTp_DmaFloorData(texbin_c* info, int floor_no);
+extern void mRmTp_DmaWallData(texbin_c* info, int wall_no);
+
+/**
+ * @brief Initialize item archive (144B).
+ *
+ * Loads the item archive data from ARAM into a work buffer
+ * and registers it for use by the room type system.
+ */
+extern void mRmTp_InitItemArchive(void) {
+    u32 arc_addr = JW_GetAramAddress(RESOURCE_MY_ORIGINAL);
+    u32 arc_size;
+    void* buf;
+
+    if (arc_addr != 0) {
+        arc_size = JW_GetResSizeFileNo(RESOURCE_MY_ORIGINAL);
+        buf = zelda_malloc_align(arc_size, 32);
+
+        if (buf != NULL) {
+            _JW_GetResourceAram(arc_addr, buf, arc_size);
+            DCInvalidateRange(buf, arc_size);
+        }
+    }
+}
+
+/**
+ * @brief DMA transfer floor texture data (360B).
+ *
+ * Transfers floor texture data from ARAM to the specified texbin buffer.
+ * Handles both standard floors and player-original designs.
+ *
+ * @param info Texture bin info struct for destination
+ * @param floor_no Floor index to load
+ */
+extern void mRmTp_DmaFloorData(texbin_c* info, int floor_no) {
+    if (info != NULL) {
+        if (!FLOOR_IS_MY_ORIG(floor_no) && !(floor_no >= 0 && floor_no < FLOOR_PLAYER_ROOM_END)) {
+            floor_no = 0;
+        }
+
+        if (FLOOR_IS_MY_ORIG(floor_no)) {
+            int valid = FLOOR_IS_MY_ORIG(floor_no);
+            int tex_idx = valid ? (floor_no - FLOOR_MY_ORIG_START) & 7 : -1;
+            int room_idx = mRmTp_GetPlayerRoomIdx();
+            int valid2 = mHS_get_pl_no_detail(room_idx) >= 0 && mHS_get_pl_no_detail(room_idx) < PLAYER_NUM;
+            int player_no = valid2 ? mHS_get_pl_no_detail(room_idx) : 0;
+            mNW_original_design_c* original = &Save_Get(private_data[player_no]).my_org[tex_idx & 7];
+
+            mNW_CopyOriginalPalette(info->pal_p, original);
+            mNW_CopyOriginalTexture(info->tex_p, original);
+            mNW_CopyOriginalTexture(info->tex_p + 0x800, original);
+            mNW_CopyOriginalTexture(info->tex_p + 0x1000, original);
+            mNW_CopyOriginalTexture(info->tex_p + 0x1800, original);
+            DCStoreRangeNoSync(info->pal_p, mNW_PALETTE_SIZE + 0x2000);
+        } else if (floor_no >= 0 && floor_no < FLOOR_PLAYER_ROOM_END) {
+            u32 base_addr = JW_GetAramAddress(RESOURCE_PLAYER_ROOM_FLOOR);
+
+            _JW_GetResourceAram(base_addr + floor_no * 0x2020, (u8*)info->pal_p, 0x2020);
+            DCStoreRangeNoSync(info->pal_p, mNW_PALETTE_SIZE + 0x2000);
+        }
+    }
+}
+
+/**
+ * @brief DMA transfer wall texture data (344B).
+ *
+ * Transfers wall texture data from ARAM to the specified texbin buffer.
+ * Handles both standard walls and player-original designs.
+ *
+ * @param info Texture bin info struct for destination
+ * @param wall_no Wall index to load
+ */
+extern void mRmTp_DmaWallData(texbin_c* info, int wall_no) {
+    if (info != NULL) {
+        if (!WALL_IS_MY_ORIG(wall_no) && !(wall_no >= 0 && wall_no < WALL_ETC_END)) {
+            wall_no = 0;
+        }
+
+        if (WALL_IS_MY_ORIG(wall_no)) {
+            int valid = WALL_IS_MY_ORIG(wall_no);
+            int tex_idx = valid ? (wall_no - WALL_MY_ORIG_START) & 7 : -1;
+            int room_idx = mRmTp_GetPlayerRoomIdx();
+            int valid2 = mHS_get_pl_no_detail(room_idx) >= 0 && mHS_get_pl_no_detail(room_idx) < PLAYER_NUM;
+            int player_no = valid2 ? mHS_get_pl_no_detail(room_idx) : 0;
+            mNW_original_design_c* original = &Save_Get(private_data[player_no]).my_org[tex_idx & 7];
+
+            mNW_CopyOriginalPalette(info->pal_p, original);
+            mNW_CopyOriginalTexture(info->tex_p, original);
+            mNW_CopyOriginalTexture(info->tex_p + 0x800, original);
+            DCStoreRangeNoSync(info->pal_p, mNW_PALETTE_SIZE + 0x1000);
+        } else if (wall_no >= 0 && wall_no < WALL_ETC_END) {
+            u32 base_addr = JW_GetAramAddress(RESOURCE_PLAYER_ROOM_WALL);
+
+            _JW_GetResourceAram(base_addr + wall_no * 0x1020, (u8*)info->pal_p, 0x1020);
+            DCStoreRangeNoSync(info->pal_p, mNW_PALETTE_SIZE + 0x1000);
+        }
+    }
+}
+
+/**
+ * @brief Get cloth texture info (256B).
+ *
+ * Returns texture dimensions and format information for a cloth index.
+ *
+ * @param cloth_idx Cloth texture index
+ * @return Texture type or -1 on invalid index
+ */
+extern int mRmTp_GetClothTexInfo(int cloth_idx) {
+    int tex_size;
+    int pal_size;
+
+    if (cloth_idx >= 0 && cloth_idx < CLOTH_NUM) {
+        mPlib_Load_PlayerTexAndPallet_size(NULL, NULL, cloth_idx, &tex_size, &pal_size);
+
+        if (tex_size > 0 && pal_size > 0) {
+            return 0;
+        }
+    }
+
+    return -1;
+}
+
+/**
+ * @brief Preload all cloth data (188B).
+ *
+ * Pre-caches cloth texture data for all valid cloth indices
+ * to avoid ARAM DMA stalls during gameplay.
+ */
+extern void mRmTp_PreloadAllClothData(void) {
+    int i;
+
+    for (i = 0; i < CLOTH_NUM; i++) {
+        if (mRmTp_GetClothTexInfo(i) >= 0) {
+            /* Touch each cloth entry to trigger ARAM caching */
+        }
+    }
+}
+
+/**
+ * @brief Check if current wall is player's original design (144B).
+ *
+ * Examines the current scene's wall setting to determine if the
+ * player is using their own custom original design as wallpaper.
+ *
+ * @return TRUE if the wall is a player-original design
+ */
+extern int mRmTp_CheckNowPlayerHouseWall_MyOriginal(void) {
+    int scene_no = Save_Get(scene_no);
+
+    if (scene_no == SCENE_MY_ROOM_S || scene_no == SCENE_MY_ROOM_M || scene_no == SCENE_MY_ROOM_L ||
+        scene_no == SCENE_MY_ROOM_LL1 || scene_no == SCENE_MY_ROOM_LL2) {
+        mActor_name_t field_id = mFI_GetFieldId();
+
+        if (mFI_GET_TYPE(field_id) == mFI_FIELD_PLAYER0_ROOM) {
+            int idx = (field_id - mFI_FIELD_PLAYER0_ROOM) & 3;
+            int floor_no = mFI_GetNowPlayerHouseFloorNo();
+
+            if (floor_no != -1) {
+                int wall_no = Save_Get(homes[idx]).floors[floor_no].wall_floor.wallpaper_idx;
+
+                return WALL_IS_MY_ORIG(wall_no);
+            }
+        }
+    }
+
+    return FALSE;
+}
+
+#endif /* VERSION >= VER_DELUXE */

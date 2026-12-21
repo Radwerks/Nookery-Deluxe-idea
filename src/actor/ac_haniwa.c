@@ -83,6 +83,22 @@ static void aHNW_actor_dt(ACTOR* actor, GAME* game) {
 
 #include "../src/actor/ac_haniwa_move.c_inc"
 
+#if VERSION >= VER_DELUXE
+extern void aHNW_rename_haniwa(ACTOR* actor, GAME* game) {
+    HANIWA_ACTOR* haniwa = (HANIWA_ACTOR*)actor;
+    GAME_PLAY* play = (GAME_PLAY*)game;
+    int house_idx = haniwa->house_idx;
+
+    if (mPr_NullCheckPersonalID(&Save_Get(homes[house_idx]).ownerID) != TRUE &&
+        Common_Get(player_no) == mHS_get_pl_no(house_idx)) {
+        Submenu* submenu = &play->submenu;
+
+        mSM_open_submenu(submenu, mSM_OVL_HBOARD, 0, house_idx);
+        aHNW_setupAction(haniwa, game, aHNW_ACTION_MENU_END_WAIT);
+    }
+}
+#endif /* VERSION >= VER_DELUXE */
+
 static void aHNW_actor_draw(ACTOR* actor, GAME* game) {
     static Gfx hnw_tex_model[] = {
         gsDPLoadTLUT_Dolphin(15, 16, 1, hnw_face),

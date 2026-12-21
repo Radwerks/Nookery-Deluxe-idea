@@ -6,6 +6,10 @@
 #include "m_player_lib.h"
 #include "m_msg.h"
 #include "m_quest.h"
+#include "m_card.h"
+#include "m_event.h"
+#include "m_demo.h"
+#include "m_museum_display.h"
 #include "libultra/libultra.h"
 
 #ifdef PC_ENHANCEMENTS
@@ -138,13 +142,21 @@ static int mSM_ovlptr_dllcnv_sub(void* proc, mSM_dlftbl_c* dlftbl, Submenu* subm
 }
 
 extern void* mSM_ovlptr_dllcnv(void* proc, Submenu* submenu, int dlf_idx) {
+#ifdef TARGET_PC
+    /* On PC all code is statically linked — no overlay resolution needed */
+    if (SubmenuArea_visit == NULL) {
+        mSM_ovlptr_dllcnv_sub(proc, SubmenuArea_dlftbl, submenu, dlf_idx);
+    }
+    return proc;
+#else
     if (SubmenuArea_visit != NULL) {
-        return proc; /* overlay already loaded, pointer is valid */
+        return; // ??
     } else if (mSM_ovlptr_dllcnv_sub(proc, SubmenuArea_dlftbl, submenu, dlf_idx) == FALSE) {
         return NULL;
     }
 
     return proc;
+#endif
 }
 
 extern void mSM_submenu_ovlptr_init(GAME_PLAY* play) {
@@ -576,8 +588,8 @@ static int mSM_check_item_for_curator(int slot_no, int param_2) {
 
     if (item != EMPTY_NO && mPr_GET_ITEM_COND(priv->inventory.item_conditions, slot_no) == mPr_ITEM_COND_NORMAL &&
         item != ITM_KNIFE_AND_FORK && !(item >= ITM_EXCERCISE_CARD00 && item <= ITM_EXCERCISE_CARD12)) {
-#ifdef PC_ENHANCEMENTS
-        /* only show items the curator can accept */
+#if defined(PC_ENHANCEMENTS) || VERSION >= VER_DELUXE
+        /* only show items the curator can accept (PC enhancement, also a Deluxe feature) */
         if (item == ITM_FOSSIL) {
             res = TRUE; /* fossils are always selectable */
         } else if (mMmd_GetDisplayInfo(item) == mMmd_DISPLAY_CAN_DONATE) {
@@ -681,3 +693,172 @@ extern u16* mSM_Get_ground_pallet_p(GAME_PLAY* play) {
 
     return (u16*)play->submenu_ground_pallet[idx];
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: check if player can interact with foreground items (188B).
+ * Validates player state, event status, screen transitions, and submenu availability. */
+extern int mSM_check_open_FG(GAME_PLAY* play) {
+    PLAYER_ACTOR* player = GET_PLAYER_ACTOR(play);
+
+    if (player == NULL) {
+        return FALSE;
+    }
+
+    if (Common_Get(reset_flag) != FALSE) {
+        return FALSE;
+    }
+
+    if (mEv_CheckFirstIntro() != FALSE) {
+        return FALSE;
+    }
+
+    if (mEv_CheckFirstJob() != FALSE) {
+        return FALSE;
+    }
+
+    if (mDemo_CheckDemo() != FALSE) {
+        return FALSE;
+    }
+
+    if (play->fb_fade_type != FADE_TYPE_NONE) {
+        return FALSE;
+    }
+
+    if (play->fb_wipe_mode != WIPE_MODE_NONE) {
+        return FALSE;
+    }
+
+    if (play->submenu.process_status != mSM_PROCESS_WAIT) {
+        return FALSE;
+    }
+
+    if (play->submenu.start_refuse != FALSE) {
+        return FALSE;
+    }
+
+    if (mPlib_able_submenu_type1((GAME*)play) == FALSE) {
+        return FALSE;
+    }
+
+    return TRUE;
+}
+#endif
+
+/* Deluxe: quick save triggered from submenu (244B).
+ * Initiates a background save without requiring the NPC restart dialog.
+ * Polls mCD_SaveHome_bg each frame until save completes or errors. */
+extern void mSM_quick_save(GAME_PLAY* play) {
+    static int quick_save_state = 0;
+    static int quick_save_chan = -1;
+    int result;
+
+    switch (quick_save_state) {
+        case 0:
+            /* Check if save is appropriate */
+            if (mEv_CheckFirstJob() || mEv_CheckFirstIntro()) {
+                quick_save_state = 0;
+                return;
+            }
+
+            if (mDemo_CheckDemo()) {
+                quick_save_state = 0;
+                return;
+            }
+
+            /* Begin save (param 1 = continue playing, don't go to title) */
+            quick_save_state = 1;
+            quick_save_chan = -1;
+            break;
+
+        case 1:
+            /* Poll the save background task */
+            result = mCD_SaveHome_bg(1, &quick_save_chan);
+
+            switch (result) {
+                case mCD_TRANS_ERR_NONE:
+                    /* Save completed successfully */
+                    quick_save_state = 0;
+                    break;
+                case mCD_TRANS_ERR_BUSY:
+                    /* Still in progress */
+                    break;
+                default:
+                    /* Error occurred - abort */
+                    quick_save_state = 0;
+                    break;
+            }
+            break;
+
+        default:
+            quick_save_state = 0;
+            break;
+    }
+}
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: restore door data from structure exit data (60B).
+ * Called when returning from submenu to restore the door transition state. */
+extern void mSM_submenu_restore_door_data(void) {
+    Common_Get(door_data) = Common_Get(structure_exit_door_data);
+}
+
+/* Deluxe: initialize extended submenu members (136B).
+ * Reinitializes submenu state fields without doing a full bzero,
+ * used during save load and new game initialization. */
+extern void mSM_extMemberInit(Submenu* submenu) {
+    int i;
+    Submenu_Item_c* item;
+
+    submenu->mode = mSM_MODE_IDLE;
+    submenu->menu_type = mSM_OVL_NONE;
+    submenu->current_menu_type = mSM_OVL_NONE;
+    submenu->process_status = mSM_PROCESS_WAIT;
+    submenu->wait_timer = 0;
+    submenu->open_flag = FALSE;
+    submenu->after_mode = 0;
+    submenu->unk_164 = 0;
+    submenu->start_refuse = FALSE;
+    submenu->start_refuse_timer = 0;
+    submenu->move_proc = (SUBMENU_PROC)&none_proc1;
+    submenu->draw_proc = (SUBMENU_GAME_PROC)&none_proc1;
+    submenu->item_p = &submenu->items[0];
+    submenu->item_num = mPr_POCKETS_SLOT_COUNT;
+    submenu->selected_item_num = 0;
+
+    item = submenu->item_p;
+    for (i = 0; i < mPr_POCKETS_SLOT_COUNT; i++) {
+        item->item = EMPTY_NO;
+        item->slot_no = mPr_POCKETS_SLOT_COUNT;
+        item++;
+    }
+}
+
+/* Deluxe: check if pocket item is a fossil for museum curator (64B).
+ * Used when donating items to the museum's fossil wing. */
+static int mSM_check_item_for_curator_fossil(int slot_no, int param_2) {
+    Private_c* priv = Common_Get(now_private);
+    mActor_name_t item = priv->inventory.pockets[slot_no];
+
+    if (item != EMPTY_NO &&
+        mPr_GET_ITEM_COND(priv->inventory.item_conditions, slot_no) == mPr_ITEM_COND_NORMAL &&
+        item == ITM_FOSSIL) {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+/* Deluxe: check if pocket item can be placed in storage (44B).
+ * Used when interacting with dresser/closet storage furniture. */
+static int mSM_check_item_for_storage(int slot_no, int param_2) {
+    Private_c* priv = Common_Get(now_private);
+    mActor_name_t item = priv->inventory.pockets[slot_no];
+
+    if (item != EMPTY_NO &&
+        mPr_GET_ITEM_COND(priv->inventory.item_conditions, slot_no) == mPr_ITEM_COND_NORMAL) {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+#endif

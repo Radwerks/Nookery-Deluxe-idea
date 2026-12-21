@@ -145,6 +145,17 @@ extern void Game_play_Projection_Trans(GAME_PLAY* const play, xyz_t* world_pos, 
 
 extern f32 get_percent(const int max, const int min, const int x);
 
+#if VERSION >= VER_DELUXE
+extern f32 inter_float_f(f32 from, f32 to, f32 t);
+extern void xyz_t_add_scaled(xyz_t* result, const xyz_t* a, const xyz_t* b, f32 scale);
+extern void xyz_t_sub_scaled(xyz_t* result, const xyz_t* a, const xyz_t* b, f32 scale);
+extern void xyz_t_rotateY(xyz_t* result, const xyz_t* v, s16 angle);
+extern int binomial_coefficient(int n, int k);
+extern f32 _powf(f32 base, int exp);
+extern f32 smooth_step(f32 t);
+extern f32 cubic_ease_in_out(f32 t);
+#endif /* VERSION >= VER_DELUXE */
+
 #ifdef __cplusplus
 }
 #endif

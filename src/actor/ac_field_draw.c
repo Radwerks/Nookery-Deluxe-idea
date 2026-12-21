@@ -445,6 +445,18 @@ static void aFD_DrawBlock(aFD_block_c* block, ACTOR* actorx, GAME* game) {
         xlu_gfx = mFI_GetBGDisplayListRom_XLU(block->bx, block->bz);
         anime_data = mFI_GetBGTexAnimInfo(&anime_frame_count, block->bx, block->bz);
 
+#if VERSION >= VER_DELUXE
+        {
+            static int fd_trace_frames = 0;
+            if (fd_trace_frames < 30) {
+                osSyncPrintf("[FD_DRAW] blk=(%d,%d) opa=%p xlu=%p y=%.1f type=%d\n",
+                    block->bx, block->bz, (void*)opa_gfx, (void*)xlu_gfx,
+                    block->wpos.y, (int)Common_Get(field_draw_type));
+                if (block->bz == 2 && block->bx == 3) { fd_trace_frames++; }
+            }
+        }
+#endif
+
         Matrix_translate(block->wpos.x, block->wpos.y, block->wpos.z, MTX_LOAD);
         Matrix_scale(0.0625f, 0.0625f, 0.0625f, MTX_MULT);
         _texture_z_light_fog_prim_xlu(game->graph);

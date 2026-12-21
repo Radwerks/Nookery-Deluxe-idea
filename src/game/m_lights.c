@@ -48,6 +48,15 @@ extern void Light_diffuse_ct(Lights* lights, s8 x, s8 y, s8 z, u8 r, u8 g, u8 b)
     lights->lights.diffuse.color[2] = b;
 }
 
+extern void Light_diffuse_set(Lights* lights, u8 r, u8 g, u8 b, s16 x, s16 y, s16 z) {
+    lights->lights.diffuse.color[0] = r;
+    lights->lights.diffuse.color[1] = g;
+    lights->lights.diffuse.color[2] = b;
+    lights->lights.diffuse.x = (s8)x;
+    lights->lights.diffuse.y = (s8)y;
+    lights->lights.diffuse.z = (s8)z;
+}
+
 extern void LightsN_disp_BG(LightsN* lights, GRAPH* graph) {
 
     Light_new* light;

@@ -11,6 +11,14 @@
 #include "m_name_table.h"
 #include "m_room_type.h"
 #include "m_fg_type.h"
+#include "m_msg.h"
+#include "m_string.h"
+#include "m_player_lib.h"
+#if VERSION >= VER_DELUXE
+#include "m_ordinance.h"
+#endif
+
+extern int mPlib_Check_reflect(GAME_PLAY* play, xyz_t* pos);
 
 #ifdef TARGET_PC
 #include "pc_settings.h"
@@ -665,7 +673,13 @@ extern u32 mSP_ItemNo2ItemPrice(mActor_name_t item_no) {
     if (item_no >= ITM_SHELL0 && item_no <= ITM_SHELL7) {
         u32 idx = item_no - ITM_SHELL0;
 
-        return shellfish_price_table[idx % 8];
+        price = shellfish_price_table[idx % 8];
+#if VERSION >= VER_DELUXE
+        if (mOR_GetBellBoom()) {
+            price = price + (price / 5);
+        }
+#endif
+        return price;
     }
 
     if (item_no == ITM_SIGNBOARD) {
@@ -687,6 +701,11 @@ extern u32 mSP_ItemNo2ItemPrice(mActor_name_t item_no) {
                     if (idx < mSP_CountPriceTableElement(price_list_p)) {
                         price = price_list_p[idx];
                         price = price * ((paper_idx / 64) + 1);
+#if VERSION >= VER_DELUXE
+                        if (mOR_GetBellBoom()) {
+                            price = price + (price / 5);
+                        }
+#endif
                         return price;
                     }
                 }
@@ -699,7 +718,13 @@ extern u32 mSP_ItemNo2ItemPrice(mActor_name_t item_no) {
                         case ITM_FOOD_PEACH:
                         case ITM_FOOD_ORANGE: {
                             if (Save_Get(fruit) != item_no) {
-                                return mSP_FOREIGN_FRUIT_PRICE;
+                                price = mSP_FOREIGN_FRUIT_PRICE;
+#if VERSION >= VER_DELUXE
+                                if (mOR_GetBellBoom()) {
+                                    price = price + (price / 5);
+                                }
+#endif
+                                return price;
                             }
 
                             break;
@@ -707,6 +732,11 @@ extern u32 mSP_ItemNo2ItemPrice(mActor_name_t item_no) {
                     }
 
                     price = price_list_p[idx];
+#if VERSION >= VER_DELUXE
+                    if (mOR_GetBellBoom()) {
+                        price = price + (price / 5);
+                    }
+#endif
                     return price;
                 }
 
@@ -724,6 +754,11 @@ extern u32 mSP_ItemNo2ItemPrice(mActor_name_t item_no) {
 
                 if (ftr_idx < mSP_CountPriceTableElement(price_list_p)) {
                     price = price_list_p[ftr_idx];
+#if VERSION >= VER_DELUXE
+                    if (mOR_GetBellBoom()) {
+                        price = price + (price / 5);
+                    }
+#endif
                     return price;
                 }
 
@@ -2559,5 +2594,497 @@ extern mActor_name_t mSP_GetRandomStationToyItemNo() {
     /* TODO: furniture item index enum/defines */
     return mRmTp_FtrIdx2FtrItemNo(0x42A + RANDOM(15), mRmTp_DIRECT_SOUTH);
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: convert haniwa index to item number */
+static mActor_name_t mSP_haniwa_idx_to_item(int idx) {
+    return (mActor_name_t)(FTR_NO_2_IDX(idx) + HANIWA_START);
+}
+
+/* Deluxe: convert windmill/pinwheel index to item number */
+static mActor_name_t mSP_windmill_idx_to_item(int idx) {
+    return (mActor_name_t)((idx & 7) + ITM_YELLOW_PINWHEEL);
+}
+
+/* Deluxe: convert fan index to item number */
+static mActor_name_t mSP_fan_idx_to_item(int idx) {
+    return (mActor_name_t)((idx & 7) + ITM_BLUEBELL_FAN);
+}
+
+/* Deluxe: convert umbrella index to item number */
+static mActor_name_t mSP_umb_idx_to_item(int idx) {
+    return (mActor_name_t)(idx + ITM_UMBRELLA00);
+}
+
+/* Deluxe: convert minidisk index to item number */
+static mActor_name_t mSP_md_idx_to_item(int idx) {
+    return (mActor_name_t)(idx + ITM_MINIDISK_START);
+}
+
+/* Deluxe: convert balloon index to furniture item */
+static mActor_name_t mSP_balloon_idx_to_item(int idx) {
+    return mRmTp_FtrIdx2FtrItemNo(0x3FC + (idx & 7), mRmTp_DIRECT_SOUTH);
+}
+
+/* Deluxe: initialize goods table to all zero */
+static void mSP_InitGoodsTable(mActor_name_t* table, int count) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        table[i] = EMPTY_NO;
+    }
+}
+
+/* Deluxe: check door work structure */
+typedef struct check_door_work_s {
+    /* 0x00 */ ACTOR* actor;
+    /* 0x04 */ xyz_t pos;
+    /* 0x10 */ int hit_count;
+    /* 0x14 */ int hit_timer;
+} mSP_check_door_work_c;
+
+static mSP_check_door_work_c l_check_door_work;
+static u8 l_force_opend;
+static u8 l_force_opend_prev;
+
+/* Deluxe: event goods buffer (same size as shop goods) */
+static mActor_name_t l_event_goods[mSP_GOODS_COUNT];
+static mActor_name_t l_event_goods_src[5];
+
+/* Deluxe: bargain count tables per shop level */
+static u8 l_bargain_num_ftr[mSP_SHOP_TYPE_NUM] = { 2, 4, 6, 8 };
+static u8 l_bargain_num_cloth[mSP_SHOP_TYPE_NUM] = { 1, 1, 2, 3 };
+static u8 l_bargain_num_carpet[mSP_SHOP_TYPE_NUM] = { 0, 1, 1, 2 };
+static u8 l_bargain_num_wall[mSP_SHOP_TYPE_NUM] = { 0, 0, 1, 2 };
+static u8 l_bargain_num_sapling[mSP_SHOP_TYPE_NUM] = { 1, 1, 1, 2 };
+static u8 l_bargain_num_windmill[mSP_SHOP_TYPE_NUM] = { 0, 0, 1, 1 };
+static u8 l_bargain_num_fan[mSP_SHOP_TYPE_NUM] = { 0, 0, 1, 1 };
+static u8 l_bargain_num_balloon[mSP_SHOP_TYPE_NUM] = { 0, 1, 1, 1 };
+
+static u8* l_bargain_tables[8] = {
+    l_bargain_num_ftr, l_bargain_num_cloth, l_bargain_num_carpet,
+    l_bargain_num_wall, l_bargain_num_sapling, l_bargain_num_windmill,
+    l_bargain_num_fan, l_bargain_num_balloon
+};
+
+/* Deluxe: force opened state */
+extern int mSP_force_opend(void) {
+    return l_force_opend;
+}
+
+/* Deluxe: select random items using an idx_to_item converter function */
+static void mSP_get_random_item_common(mActor_name_t* list, int count, int max, mActor_name_t (*idx_to_item)(int)) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        list[i] = EMPTY_NO;
+    }
+
+    if (max == 0) {
+        return;
+    }
+
+    for (i = 0; i < count; i++) {
+        int set = FALSE;
+
+        while (!set) {
+            int rnd_idx;
+            mActor_name_t item;
+
+            rnd_idx = (int)((f32)RANDOM(max));
+            item = idx_to_item(rnd_idx);
+            if (mSP_GoodsExistAlready(list, count, item) == FALSE) {
+                list[i] = item;
+                set = TRUE;
+            } else if (count > max) {
+                list[i] = item;
+                set = TRUE;
+            }
+        }
+    }
+}
+
+/* Deluxe: select random windmill items */
+extern void mSP_RandomWindMillSelect(mActor_name_t* list, int count) {
+    mSP_get_random_item_common(list, count, 8, mSP_windmill_idx_to_item);
+}
+
+/* Deluxe: select random fan items */
+extern void mSP_RandomFanSelect(mActor_name_t* list, int count) {
+    mSP_get_random_item_common(list, count, 8, mSP_fan_idx_to_item);
+}
+
+/* Deluxe: select random balloon items */
+extern void mSP_RandomBalloonSelect(mActor_name_t* list, int count) {
+    mSP_get_random_item_common(list, count, 8, mSP_balloon_idx_to_item);
+}
+
+/* Deluxe: takeback price (sell to player) */
+extern u32 mSP_ItemNo2ItemPrice_TakeBack(mActor_name_t item) {
+    u32 price;
+
+    price = mSP_ItemNo2ItemPrice(item);
+    price /= 4;
+    if (mSP_force_opend()) {
+        price = (u32)((f32)price * 1.2f);
+    }
+    return price;
+}
+
+/* Deluxe: Tanuki shop price modifier */
+extern u32 mSP_ItemNo2ItemPrice_Tanu(mActor_name_t item) {
+    u32 price;
+
+    price = mSP_ItemNo2ItemPrice(item);
+    if (mSP_ShopOpen() == mSP_SHOP_STATUS_OPENEVENT) {
+        price = (u32)((f32)price * 0.8f);
+    }
+    if (mSP_force_opend()) {
+        price = (u32)((f32)price * 1.2f);
+    }
+    return price;
+}
+
+/* Deluxe: set open/close hour strings for message system */
+extern void mSP_SetOpenCloseHourStrings(void) {
+    lbRTC_hour_t open_time;
+    lbRTC_hour_t close_time;
+    lbRTC_time_c time;
+    int len;
+    mMsg_Window_c* base_window;
+
+    open_time = mSP_GetShopOpenTime();
+    close_time = mSP_GetShopCloseTime();
+
+    len = mString_Load_HourStringFromRom((u8*)&time, open_time);
+    base_window = mMsg_Get_base_window_p();
+    mMsg_Set_free_str(base_window, 0, (u8*)&time, len);
+
+    len = mString_Load_HourStringFromRom((u8*)&time, close_time);
+    base_window = mMsg_Get_base_window_p();
+    mMsg_Set_free_str(base_window, 1, (u8*)&time, len);
+}
+
+/* Deluxe: count unused bits in bitfield */
+static int mSP_get_no_use_num(u32* bitfield, int count) {
+    int free_count;
+    int i;
+    u32 word;
+    int bit;
+
+    if (bitfield == NULL) {
+        return 0;
+    }
+
+    free_count = 0;
+    for (i = 0; i < count; i++) {
+        word = bitfield[i >> 5];
+        bit = i & 31;
+        if (((word >> bit) & 1) == 0) {
+            free_count++;
+        }
+    }
+
+    return free_count;
+}
+
+/* Deluxe: set a bit in use bitfield at nth free position */
+static void mSP_set_use(u32* bitfield, int nth, int count) {
+    int free_idx;
+    int i;
+    u32 word;
+    int bit;
+    int word_idx;
+
+    if (bitfield == NULL) {
+        return;
+    }
+
+    free_idx = 0;
+    for (i = 0; i < count; i++) {
+        word_idx = (i >> 5) << 2;
+        bit = i & 31;
+        word = *(u32*)((u8*)bitfield + word_idx);
+        if (((word >> bit) & 1) == 0) {
+            if (free_idx == nth) {
+                *(u32*)((u8*)bitfield + word_idx) = word | (1 << bit);
+                return;
+            }
+            free_idx++;
+        }
+    }
+}
+
+/* Deluxe: get random item from ABC lists, trying uncollected first across multiple categories */
+extern mActor_name_t mSP_GetRandomItemABC(int* categories, int count) {
+    u32 used_bitfield = 0;
+    int i;
+    int free_count;
+    int selected;
+    mActor_name_t item;
+
+    for (i = 0; i < count; i++) {
+        free_count = mSP_get_no_use_num(&used_bitfield, count);
+        if (free_count <= 0) {
+            break;
+        }
+
+        selected = RANDOM_F(free_count);
+        mSP_set_use(&used_bitfield, selected, count);
+        mSP_SelectRandomItem_New(NULL, &item, 1, NULL, 0, categories[selected], mSP_LISTTYPE_ABC, TRUE);
+        if (item != EMPTY_NO) {
+            return item;
+        }
+    }
+
+    /* Fallback: pick a random category without tracking, allow collected items */
+    selected = RANDOM_F(count);
+    mSP_SelectRandomItem_New(NULL, &item, 1, NULL, 0, categories[selected], mSP_LISTTYPE_ABC, FALSE);
+    return item;
+}
+
+/* Deluxe: init check door work (clears work buffer) */
+static void mSP_init_check_door_work(void) {
+    mem_clear((u8*)&l_check_door_work, sizeof(l_check_door_work), 0);
+}
+
+/* Deluxe: end check door processing */
+extern void mSP_end_check_door(void) {
+    mSP_init_check_door_work();
+}
+
+/* Deluxe: init check door */
+extern void mSP_init_check_door(void) {
+    if (l_check_door_work.hit_timer == 7) {
+        mSP_init_check_door_work();
+        l_force_opend_prev = l_force_opend;
+    }
+}
+
+/* Deluxe: start check door */
+extern void mSP_start_check_door(ACTOR* actor, xyz_t* pos) {
+    mSP_init_check_door_work();
+    l_check_door_work.actor = actor;
+    l_check_door_work.pos.x = pos->x;
+    l_check_door_work.pos.y = pos->y;
+    l_check_door_work.pos.z = pos->z;
+    l_force_opend = 0;
+}
+
+/* Deluxe: get bargain item count for a category from schedule table */
+extern int mSP_GetBargainNum(int category, int shop_level) {
+    return l_bargain_tables[category][shop_level];
+}
+
+/* Deluxe: set event goods from source into table */
+static void mSP_SetEventGoods(int* count_p, mActor_name_t* table) {
+    int i;
+
+    for (i = 0; i < 5; i++) {
+        if (l_event_goods_src[i] == EMPTY_NO) {
+            return;
+        }
+        table[*count_p] = l_event_goods_src[i];
+        (*count_p)++;
+    }
+}
+
+/* Deluxe: initialize event goods table */
+static void mSP_InitEventGoods(void) {
+    mSP_InitGoodsTable(l_event_goods, mSP_GOODS_COUNT);
+}
+
+/* Deluxe: check if it's cracker day (Dec 16-30) */
+extern int mSP_CheckCrackerDay(void) {
+    int res = FALSE;
+    lbRTC_time_c rtc_time = Common_Get(time.rtc_time);
+    lbRTC_month_t month = rtc_time.month;
+    lbRTC_day_t day = rtc_time.day;
+
+    if (month == lbRTC_DECEMBER && day >= 16 && day <= 30) {
+        res = TRUE;
+    }
+
+    return res;
+}
+
+/* Deluxe: check if it's hukubukuro (lucky bag) sale day */
+extern int mSP_Chk_HukubukuroSale(void) {
+    lbRTC_time_c rtc_time = Common_Get(time.rtc_time);
+    lbRTC_year_t year = rtc_time.year;
+    lbRTC_month_t month = rtc_time.month;
+    lbRTC_day_t day = rtc_time.day;
+
+    if (month == lbRTC_NOVEMBER) {
+        if (lbRTC_Weekly_day(year, lbRTC_NOVEMBER, 4, lbRTC_THURSDAY) + 1 == day) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/* Deluxe: check if player tool hit the shop door */
+static int mSP_tool_hit_special_check(const xyz_t* door_pos, GAME_PLAY* play) {
+    PLAYER_ACTOR* player;
+    xyz_t player_pos;
+    s16 angle;
+    f32 sin_val;
+    f32 cos_val;
+    f32 front_x;
+    f32 front_z;
+    f32 door_min_x;
+    f32 door_min_z;
+    f32 door_max_x;
+    f32 door_max_z;
+
+    player = get_player_actor_withoutCheck(play);
+    if (player == NULL) {
+        return FALSE;
+    }
+
+    player_pos = player->actor_class.world.position;
+    angle = player->actor_class.shape_info.rotation.y;
+
+    sin_val = sin_s(angle);
+    cos_val = cos_s(angle);
+
+    front_x = player_pos.x + 40.0f * sin_val;
+    front_z = player_pos.z + 40.0f * cos_val;
+
+    {
+        f32 vec0_p0[2];
+        f32 vec0_p1[2];
+        f32 vec1_p0[2];
+        f32 vec1_p1[2];
+
+        vec0_p0[0] = front_x;
+        vec0_p0[1] = front_z;
+        vec0_p1[0] = player_pos.x;
+        vec0_p1[1] = player_pos.z;
+
+        vec1_p0[0] = door_pos->x - 40.0f;
+        vec1_p0[1] = door_pos->z - 40.0f;
+        vec1_p1[0] = door_pos->x + 40.0f;
+        vec1_p1[1] = door_pos->z + 40.0f;
+
+        return mCoBG_GetCrossJudge_2Vector(vec0_p0, vec0_p1, vec1_p0, vec1_p1);
+    }
+}
+
+/* Deluxe: check door collision for shop opening */
+extern void mSP_checking_door(GAME_PLAY* play, ACTOR* actor) {
+    int shop_status;
+    xyz_t reflect_pos;
+
+    shop_status = mSP_ShopOpen();
+    if (l_check_door_work.actor != actor) {
+        return;
+    }
+
+    if (shop_status == mSP_SHOP_STATUS_OPEN || shop_status == mSP_SHOP_STATUS_OPENEVENT) {
+        if (l_force_opend == 0) {
+            mSP_start_check_door(actor, &l_check_door_work.pos);
+        }
+        return;
+    }
+
+    if (l_force_opend != 0) {
+        return;
+    }
+
+    if (shop_status != mSP_SHOP_STATUS_END) {
+        return;
+    }
+
+    if (mPlib_Check_reflect(play, &reflect_pos) == TRUE) {
+        if (mSP_tool_hit_special_check(&l_check_door_work.pos, play)) {
+            if (mSP_CheckFukubikiDay() == FALSE) {
+                if (l_check_door_work.hit_count < 3) {
+                    l_check_door_work.hit_count++;
+                    l_check_door_work.hit_timer = 0;
+                }
+            }
+        }
+    }
+
+    if (l_check_door_work.hit_count >= 3) {
+        if (l_check_door_work.hit_timer < 20) {
+            l_check_door_work.hit_timer++;
+        } else {
+            l_force_opend = 1;
+        }
+    }
+}
+
+/* Deluxe: make bargain goods for shop */
+extern void mSP_MakeBargainGoods(void) {
+    int shop_level;
+    int count = 0;
+    int bargain_count;
+
+    shop_level = mSP_GetShopLevel();
+    mSP_InitEventGoods();
+
+    /* Set event goods first */
+    mSP_SetEventGoods(&count, l_event_goods);
+
+    /* Furniture (category 0) */
+    if (Common_Get(tanuki_shop_status) != mSP_TANUKI_SHOP_STATUS_NORMAL) {
+        bargain_count = mSP_GetBargainNum(0, shop_level);
+        mSP_SelectRandomItem_New(NULL, &l_event_goods[count], bargain_count, NULL, 0, mSP_KIND_FURNITURE, mSP_LISTTYPE_COMMON, 0);
+        count += bargain_count;
+    }
+
+    /* Cloth (category 3) */
+    if (Common_Get(tanuki_shop_status) != mSP_TANUKI_SHOP_STATUS_HALLOWEEN) {
+        bargain_count = mSP_GetBargainNum(3, shop_level);
+        mSP_SelectRandomItem_New(NULL, &l_event_goods[count], bargain_count, NULL, 0, mSP_KIND_CLOTH, mSP_LISTTYPE_COMMON, 0);
+        count += bargain_count;
+    }
+
+    /* Wallpaper (category 2) */
+    if (Common_Get(tanuki_shop_status) != mSP_TANUKI_SHOP_STATUS_HUKUBUKURO_SALE) {
+        bargain_count = mSP_GetBargainNum(2, shop_level);
+        mSP_SelectRandomItem_New(NULL, &l_event_goods[count], bargain_count, NULL, 0, mSP_KIND_WALLPAPER, mSP_LISTTYPE_COMMON, 0);
+        count += bargain_count;
+    }
+
+    /* Carpet (category 1) */
+    if (Common_Get(tanuki_shop_status) != mSP_TANUKI_SHOP_STATUS_FUKUBIKI) {
+        bargain_count = mSP_GetBargainNum(1, shop_level);
+        mSP_SelectRandomItem_New(NULL, &l_event_goods[count], bargain_count, NULL, 0, mSP_KIND_CARPET, mSP_LISTTYPE_COMMON, 0);
+        count += bargain_count;
+    }
+
+    /* Sparklers (category 4) */
+    bargain_count = mSP_GetBargainNum(4, shop_level);
+    {
+        int j;
+        for (j = 0; j < bargain_count; j++) {
+            l_event_goods[count] = 0x225F;
+            count++;
+        }
+    }
+
+    /* Windmills (category 5) */
+    bargain_count = mSP_GetBargainNum(5, shop_level);
+    mSP_RandomWindMillSelect(&l_event_goods[count], bargain_count);
+    count += bargain_count;
+
+    /* Fans (category 6) */
+    bargain_count = mSP_GetBargainNum(6, shop_level);
+    mSP_RandomFanSelect(&l_event_goods[count], bargain_count);
+    count += bargain_count;
+
+    /* Balloons (category 7) */
+    bargain_count = mSP_GetBargainNum(7, shop_level);
+    mSP_RandomBalloonSelect(&l_event_goods[count], bargain_count);
+    count += bargain_count;
+
+    /* Umbrellas (always 1) */
+    mSP_RandomUmbSelect(&l_event_goods[count], 1);
+}
+#endif /* VERSION >= VER_DELUXE */
 
 #include "../src/game/m_item_debug.c"

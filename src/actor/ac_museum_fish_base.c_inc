@@ -645,6 +645,14 @@ void mfish_ani_base_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* gamex) {
 #include "../src/actor/ac_museum_fish_kurage.c_inc"
 #include "../src/actor/ac_museum_fish_hasu.c_inc"
 
+#if VERSION >= VER_DELUXE
+#include "../src/actor/ac_museum_fish_hari.c_inc"
+#include "../src/actor/ac_museum_fish_hirame.c_inc"
+#include "../src/actor/ac_museum_fish_ika.c_inc"
+#include "../src/actor/ac_museum_fish_tako.c_inc"
+#include "../src/actor/ac_museum_fish_tatu.c_inc"
+#endif
+
 void Museum_Fish_BigFishObjCheck(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game) {
     int i;
     MUSEUM_FISH_PRIVATE_DATA* fish[2];

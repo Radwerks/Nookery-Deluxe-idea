@@ -107,3 +107,46 @@ static void eHanabira_dw(eEC_Effect_c* effect, GAME* game) {
     gSPDisplayList(NEXT_POLY_XLU_DISP, ef_hanabira_model_tbl[effect->effect_specific[0]]);
     CLOSE_DISP(game->graph);
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Get the palette pointer for a flower petal effect.
+ *
+ * Returns the appropriate flower palette from the field info based
+ * on the flower color index stored in the effect.
+ *
+ * @param effect Pointer to the effect.
+ * @return Pointer to the palette data.
+ */
+static void* eHanabira_get_pal_4_flower(eEC_Effect_c* effect) {
+    switch (effect->effect_specific[1]) {
+        case 0:
+            return g_fdinfo->field_palette.flower0_pal;
+        case 1:
+            return g_fdinfo->field_palette.flower1_pal;
+        default:
+            return g_fdinfo->field_palette.flower2_pal;
+    }
+}
+
+/**
+ * @brief Get the model display list for a flower petal effect.
+ *
+ * Returns the appropriate petal model based on the flower type
+ * index stored in the effect.
+ *
+ * @param effect Pointer to the effect.
+ * @return Pointer to the Gfx display list for the petal model.
+ */
+static Gfx* eHanabira_get_model_4_flower(eEC_Effect_c* effect) {
+    int model_idx = effect->effect_specific[0];
+
+    if (model_idx >= 0 && model_idx < 4) {
+        return ef_hanabira_model_tbl[model_idx];
+    }
+
+    return ef_hanabira_model_tbl[0];
+}
+
+#endif /* VERSION >= VER_DELUXE */

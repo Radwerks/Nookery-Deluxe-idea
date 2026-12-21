@@ -186,6 +186,8 @@
   "settings.gameplay.borderless_acres_help": "Move freely across acre boundaries.",
   "settings.gameplay.fast_text": "Always Fast Text",
   "settings.gameplay.fast_text_help": "Show all dialogue at fast speed, as if B were pressed.",
+  "settings.gameplay.skip_intro_chores": "Skip Intro Chores",
+  "settings.gameplay.skip_intro_chores_help": "Deluxe: skip Tom Nook's part-time job chores when starting a new game. Takes effect on the next new game.",
   "settings.gameplay.nes_aspect": "NES 4:3 Aspect",
   "settings.gameplay.nes_aspect_help": "Display NES games in their original 4:3 aspect ratio.",
   "settings.gameplay.original_section": "Original Experience",

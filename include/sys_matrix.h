@@ -51,6 +51,12 @@ extern void suMtxMakeTS(N64Mtx* m, f32 scaleX, f32 scaleY, f32 scaleZ, f32 trans
 extern void suMtxMakeSRT(N64Mtx* m, f32 scaleX, f32 scaleY, f32 scaleZ, s16 rotX, s16 rotY, s16 rotZ, f32 translateX, f32 translateY, f32 translateZ);
 extern void suMtxMakeSRT_ZXY(N64Mtx* m, f32 scaleX, f32 scaleY, f32 scaleZ, s16 rotX, s16 rotY, s16 rotZ, f32 translateX, f32 translateY, f32 translateZ);
 
+#if VERSION >= VER_DELUXE
+extern void Matrix_translate_scale(f32 tx, f32 ty, f32 tz, f32 sx, f32 sy, f32 sz, u8 mode);
+extern void Matrix_translate_scale_xyz_t(f32* src, xyz_t* scale, u8 mode);
+extern void Matrix_softcv3_mult_PS(xyz_t* pos, s_xyz* rot);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

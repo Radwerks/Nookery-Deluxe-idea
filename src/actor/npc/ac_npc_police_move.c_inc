@@ -403,6 +403,69 @@ static void aPOL_setupAction(NPC_POLICE_ACTOR* actor, GAME_PLAY* play, int idx) 
     actor->talk_proc = process[idx];
 }
 
+#if VERSION >= VER_DELUXE
+
+static void aPOL_set_music_str(NPC_POLICE_ACTOR* actor) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+    u8 str[mBGM_MUSIC_NAME_LEN];
+
+    mBGM_GetCurrentMusicName(str);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, str, mBGM_MUSIC_NAME_LEN);
+}
+
+static int aPOL_get_other_hint_msg_no(void) {
+    int ret = 0x2C2D;
+    int state = mEv_get_special_event_state();
+
+    if (state == mEv_SPECIAL_STATE_ACTIVE) {
+        int event = mEv_get_special_event_type();
+
+        if (event != 0) {
+            if (aPOL_set_npc_block_no_str(event) == TRUE) {
+                ret = 0x2C38;
+            }
+        }
+    }
+
+    return ret;
+}
+
+static void aPOL_present_start_wait(NPC_POLICE_ACTOR* actor, GAME_PLAY* play) {
+    int value = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 0x1);
+
+    if (value == 0x2) {
+        (*actor->setup_action_proc)(actor, play, aPOL_TALK_CHECK_SELECT);
+    }
+}
+
+static void aPOL_present_trans_takeout(NPC_POLICE_ACTOR* actor, GAME_PLAY* play) {
+    if (actor->npc_class.left_hand.item_actor_p == NULL) {
+        ACTOR* item_actor = CLIP(handOverItem_clip)->birth_proc(
+            EMPTY_NO, 0x7, 0x1, (ACTOR*)actor);
+
+        if (item_actor) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc((ACTOR*)actor, 0x1);
+            actor->npc_class.left_hand.item_actor_p = item_actor;
+        }
+    }
+
+    if (actor->npc_class.draw.main_animation_state == cKF_STATE_STOPPED) {
+        if (CLIP(handOverItem_clip)->master_actor == (ACTOR*)actor) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc(
+                (ACTOR*)actor, aHOI_REQUEST_TRANS_WAIT);
+            (*actor->setup_action_proc)(actor, play, aPOL_TALK_END_WAIT);
+        }
+    }
+}
+
+static void aPOL_present_trans_wait(NPC_POLICE_ACTOR* actor, GAME_PLAY* play) {
+    if (CLIP(handOverItem_clip)->master_actor != (ACTOR*)actor) {
+        (*actor->setup_action_proc)(actor, play, aPOL_TALK_END_WAIT);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aPOL_actor_move(ACTOR* actorx, GAME* game) {
     CLIP(npc_clip)->move_proc(actorx, game);
 }

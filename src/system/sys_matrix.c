@@ -1031,8 +1031,187 @@ void suMtxMakeSRT(N64Mtx* mtx, f32 scaleX, f32 scaleY, f32 scaleZ, s16 rotX, s16
     mu->fracPart[0][3] = mu->fracPart[1][3] = mu->fracPart[2][3] = 0;
     mu->intPart[3][3] = 1;
     mu->fracPart[3][3] = 0;
+
 #endif
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: combined translate+scale matrix operation (208B).
+ * Applies a translation followed by a scale to the current matrix.
+ * Equivalent to Matrix_translate then Matrix_scale but in one pass. */
+void Matrix_translate_scale(f32 tx, f32 ty, f32 tz, f32 sx, f32 sy, f32 sz, u8 mode) {
+    MtxF* curm = Matrix_now;
+
+    if (mode == MTX_MULT) {
+        f32 cx, cy;
+
+        cx = curm->xx;
+        cy = curm->xy;
+        curm->xw += cx * tx + cy * ty + curm->xz * tz;
+        cx = curm->yx;
+        cy = curm->yy;
+        curm->yw += cx * tx + cy * ty + curm->yz * tz;
+        cx = curm->zx;
+        cy = curm->zy;
+        curm->zw += cx * tx + cy * ty + curm->zz * tz;
+        cx = curm->wx;
+        cy = curm->wy;
+        curm->ww += cx * tx + cy * ty + curm->wz * tz;
+
+        curm->xx *= sx;
+        curm->yx *= sx;
+        curm->zx *= sx;
+        curm->wx *= sx;
+        curm->xy *= sy;
+        curm->yy *= sy;
+        curm->zy *= sy;
+        curm->wy *= sy;
+        curm->xz *= sz;
+        curm->yz *= sz;
+        curm->zz *= sz;
+        curm->wz *= sz;
+    } else {
+        Skin_Matrix_SetTranslate(curm, tx, ty, tz);
+        curm->xx = sx;
+        curm->yy = sy;
+        curm->zz = sz;
+    }
+}
+
+/* Deluxe: translate+scale from pre-built matrix float array + xyz_t scale (60B).
+ * Reads the translation vector from src[12..14] (xw/yw/zw of a column-major MtxF)
+ * and sets the current matrix to a translate-then-scale transform.
+ * MTX_LOAD: builds identity + translate + scale into the current matrix.
+ * MTX_MULT: applies the translate+scale on top of the existing matrix. */
+void Matrix_translate_scale_xyz_t(f32* src, xyz_t* scale, u8 mode) {
+    MtxF* curm = Matrix_now;
+    f32 tx = src[12];
+    f32 ty = src[13];
+    f32 tz = src[14];
+
+    if (mode == MTX_MULT) {
+        f32 cx, cy;
+
+        cx = curm->xx;
+        cy = curm->xy;
+        curm->xw += cx * tx + cy * ty + curm->xz * tz;
+        cx = curm->yx;
+        cy = curm->yy;
+        curm->yw += cx * tx + cy * ty + curm->yz * tz;
+        cx = curm->zx;
+        cy = curm->zy;
+        curm->zw += cx * tx + cy * ty + curm->zz * tz;
+        cx = curm->wx;
+        cy = curm->wy;
+        curm->ww += cx * tx + cy * ty + curm->wz * tz;
+
+        curm->xx *= scale->x;
+        curm->yx *= scale->x;
+        curm->zx *= scale->x;
+        curm->wx *= scale->x;
+        curm->xy *= scale->y;
+        curm->yy *= scale->y;
+        curm->zy *= scale->y;
+        curm->wy *= scale->y;
+        curm->xz *= scale->z;
+        curm->yz *= scale->z;
+        curm->zz *= scale->z;
+        curm->wz *= scale->z;
+    } else {
+        Skin_Matrix_SetTranslate(curm, tx, ty, tz);
+        curm->xx = scale->x;
+        curm->yy = scale->y;
+        curm->zz = scale->z;
+    }
+}
+
+/* Deluxe: paired-singles software cv3 multiply (536B).
+ * Like Matrix_softcv3_mult but uses paired-singles (PS) instructions
+ * for faster SIMD-style floating point on GameCube hardware.
+ * Falls back to scalar operations in the decomp. */
+void Matrix_softcv3_mult_PS(xyz_t* pos, s_xyz* rot) {
+    MtxF* curm = Matrix_now;
+    f32 sin, cos;
+    f32 fp, st2;
+
+    sin = sin_s(rot->z);
+    cos = cos_s(rot->z);
+
+    fp = curm->xx;
+    st2 = curm->xy;
+    curm->xw = curm->xw + (fp * pos->x + st2 * pos->y + curm->xz * pos->z);
+    curm->xx = (fp * cos) + (st2 * sin);
+    curm->xy = -(fp * sin) + (st2 * cos);
+
+    fp = curm->yx;
+    st2 = curm->yy;
+    curm->yw = curm->yw + (fp * pos->x + st2 * pos->y + curm->yz * pos->z);
+    curm->yx = (fp * cos) + (st2 * sin);
+    curm->yy = -(fp * sin) + (st2 * cos);
+
+    fp = curm->zx;
+    st2 = curm->zy;
+    curm->zw = curm->zw + (curm->zx * pos->x + curm->zy * pos->y + curm->zz * pos->z);
+    curm->zx = (fp * cos) + (st2 * sin);
+    curm->zy = -(fp * sin) + (st2 * cos);
+
+    fp = curm->wx;
+    st2 = curm->wy;
+    curm->ww = curm->ww + (curm->wx * pos->x + curm->wy * pos->y + curm->wz * pos->z);
+    curm->wx = (fp * cos) + (st2 * sin);
+    curm->wy = -(fp * sin) + (st2 * cos);
+
+    if (rot->y != 0) {
+        sin = sin_s(rot->y);
+        cos = cos_s(rot->y);
+
+        fp = curm->xx;
+        st2 = curm->xz;
+        curm->xx = (fp * cos) - (st2 * sin);
+        curm->xz = (fp * sin) + (st2 * cos);
+
+        fp = curm->yx;
+        st2 = curm->yz;
+        curm->yx = (fp * cos) - (st2 * sin);
+        curm->yz = (fp * sin) + (st2 * cos);
+
+        fp = curm->zx;
+        st2 = curm->zz;
+        curm->zx = (fp * cos) - (st2 * sin);
+        curm->zz = (fp * sin) + (st2 * cos);
+
+        fp = curm->wx;
+        st2 = curm->wz;
+        curm->wx = (fp * cos) - (st2 * sin);
+        curm->wz = (fp * sin) + (st2 * cos);
+    }
+
+    if (rot->x != 0) {
+        sin = sin_s(rot->x);
+        cos = cos_s(rot->x);
+
+        fp = curm->xy;
+        st2 = curm->xz;
+        curm->xy = (fp * cos) + (st2 * sin);
+        curm->xz = -(fp * sin) + (st2 * cos);
+
+        fp = curm->yy;
+        st2 = curm->yz;
+        curm->yy = (fp * cos) + (st2 * sin);
+        curm->yz = -(fp * sin) + (st2 * cos);
+
+        fp = curm->zy;
+        st2 = curm->zz;
+        curm->zy = (fp * cos) + (st2 * sin);
+        curm->zz = -(fp * sin) + (st2 * cos);
+
+        fp = curm->wy;
+        st2 = curm->wz;
+        curm->wy = (fp * cos) + (st2 * sin);
+        curm->wz = -(fp * sin) + (st2 * cos);
+    }
+}
+#endif /* VER_DELUXE */
 
 // S(RzRxRy)T where S is a scale matrix, Rx/Ry/Rz are rotations, and T is a translation
 void suMtxMakeSRT_ZXY(N64Mtx* mtx, f32 scaleX, f32 scaleY, f32 scaleZ, s16 rotX, s16 rotY, s16 rotZ, f32 translateX,

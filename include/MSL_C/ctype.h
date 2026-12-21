@@ -3,6 +3,13 @@
 
 #ifdef TARGET_PC
 #include <ctype.h> // Conflicts can happen otherwise in certain compiler versions
+/* MSL_C provided _tolower/_toupper as unchecked variants; Deluxe code uses them. */
+#ifndef _tolower
+#define _tolower(c) tolower(c)
+#endif
+#ifndef _toupper
+#define _toupper(c) toupper(c)
+#endif
 #else
 
 #include "MSL_C/locale.h"

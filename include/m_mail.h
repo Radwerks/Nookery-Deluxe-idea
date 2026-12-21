@@ -62,7 +62,11 @@ enum {
     mMl_TYPE_POSTOFFICE,
     mMl_TYPE_SPNPC_PASSWORD,
 
-    mMl_TYPE_NUM
+    mMl_TYPE_NUM,
+
+#if VERSION >= VER_DELUXE
+    mMl_TYPE_NONE = 0xFF
+#endif
 };
 
 /* sizeof(Mail_nm_c) == 0x16 */

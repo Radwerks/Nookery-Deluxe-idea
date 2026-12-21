@@ -181,4 +181,8 @@ extern int mRmTp_FtrItemNo2FtrIdx(mActor_name_t ftr_item_no);
 extern mActor_name_t mRmTp_FtrIdx2FtrItemNo(int ftr_idx, int direct);
 extern int mRmTp_SoundStepWalkSE(xyz_t* wpos);
 
+#if VERSION >= VER_DELUXE
+extern void mRmTp_InitItemArchive(void);
+#endif
+
 #endif

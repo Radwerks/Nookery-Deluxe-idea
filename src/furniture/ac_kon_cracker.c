@@ -30,6 +30,20 @@ static void aKonCracker_dw(FTR_ACTOR* ftr_actor, ACTOR* my_room_actor, GAME* gam
     
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: check and play sound effect for cracker furniture */
+static void aKonCracker_CheckSE(FTR_ACTOR* ftr_actor) {
+    if (aFTR_CAN_PLAY_SE(ftr_actor)) {
+        f32 frame = ftr_actor->keyframe.frame_control.current_frame;
+        if (frame == 8.0f || frame == 24.0f) {
+            sAdo_OngenTrgStart(0x812C, &ftr_actor->position);
+        }
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aKonCracker_dt(FTR_ACTOR* ftr_actor, u8* data) {
     
 }

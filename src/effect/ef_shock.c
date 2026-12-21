@@ -124,3 +124,25 @@ static void eSK_dw(eEC_Effect_c* effect, GAME* game) {
 
     CLOSE_DISP(game->graph);
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Get the scale and primitive color for the shock effect at a given timer.
+ *
+ * Looks up the scale and RGBA prim color from the shock effect tables
+ * for the current animation frame.
+ *
+ * @param effect Pointer to the effect.
+ * @param scale_out Output scale value.
+ * @param color_out Output RGBA color.
+ */
+static void eSK_get_scale_and_prim_color(eEC_Effect_c* effect, f32* scale_out, rgba_t* color_out) {
+    s16 idx = (14 - effect->timer) >> 1;
+    idx = CLAMP(idx, 0, 6);
+
+    *scale_out = eSK_scale_table[idx];
+    *color_out = eSK_prim_table[idx];
+}
+
+#endif /* VERSION >= VER_DELUXE */

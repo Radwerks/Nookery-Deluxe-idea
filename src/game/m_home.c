@@ -249,7 +249,12 @@ extern void mHm_ClearHomeInfo(int home_no) {
     }
 
     item_p = ((u16*)home->floors[mHm_ROOM_UPPER].layer_main.items);
+#if VERSION >= VER_DELUXE
+    /* Deluxe: expanded upstairs room uses basement-size layout (8x8 interior) */
+    src_p = l_player_room_bm_utinfo;
+#else
     src_p = l_player_room_2_utinfo;
+#endif
     for (i = 0; i < UT_X_NUM * UT_Z_NUM; i++) {
         *item_p++ = *src_p++;
     }
@@ -593,3 +598,49 @@ extern void mHm_InitCottage(mHm_cottage_c* cottage) {
         mHm_SetDefaultCottageData(cottage);
     }
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: update floor data from version 0 to version 1 (276B).
+ * Migrates the old floor layout into the new format, copying items
+ * and wall/floor data to the updated structure. */
+extern void mHm_UpdateFloor_V0_V1(mHm_flr_c* new_floor, mHm_flr_c* old_floor, u16** items_pp, int* count_p) {
+    int i;
+
+    /* Copy main layer items */
+    bcopy(old_floor->layer_main.items, new_floor->layer_main.items, sizeof(new_floor->layer_main.items));
+    new_floor->layer_main.ftr_switch = old_floor->layer_main.ftr_switch;
+
+    /* Copy secondary layer items */
+    bcopy(old_floor->layer_secondary.items, new_floor->layer_secondary.items, sizeof(new_floor->layer_secondary.items));
+    new_floor->layer_secondary.ftr_switch = old_floor->layer_secondary.ftr_switch;
+
+    /* Copy wall/floor settings */
+    new_floor->wall_floor = old_floor->wall_floor;
+    new_floor->tempo_beat = old_floor->tempo_beat;
+    new_floor->floor_bit_info = old_floor->floor_bit_info;
+
+    if (items_pp != NULL && count_p != NULL) {
+        *items_pp = (u16*)new_floor->layer_main.items;
+        *count_p = UT_X_NUM * UT_Z_NUM;
+    }
+}
+
+/* Deluxe: update save version from v0 to v1 (236B).
+ * Iterates all rooms in a home and upgrades each floor's data
+ * layout from the old format to the new one. */
+extern void mHm_UpdateVersion_V0_V1(mHm_hs_c* home) {
+    int i;
+
+    if (home == NULL) {
+        return;
+    }
+
+    for (i = 0; i < mHm_ROOM_NUM; i++) {
+        mHm_flr_c* floor = &home->floors[i];
+        mHm_flr_c temp_floor;
+
+        bcopy(floor, &temp_floor, sizeof(mHm_flr_c));
+        mHm_UpdateFloor_V0_V1(floor, &temp_floor, NULL, NULL);
+    }
+}
+#endif /* VER_DELUXE */

@@ -11,7 +11,11 @@
 #define mHsRm_UNIT_MAX_S 6
 #define mHsRm_UNIT_MAX_M 8
 #define mHsRm_UNIT_MAX_L 10
+#if VERSION >= VER_DELUXE
+#define mHsRm_UNIT_MAX_UPPER mHsRm_UNIT_MAX_L  /* Deluxe: expanded upstairs (8x8) */
+#else
 #define mHsRm_UNIT_MAX_UPPER mHsRm_UNIT_MAX_M
+#endif
 #define mHsRm_UNIT_MAX_BASEMENT mHsRm_UNIT_MAX_L
 
 #define mHsRm_MONEY_LUCKY_PTS 4

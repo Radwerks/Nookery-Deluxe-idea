@@ -811,6 +811,178 @@ static int bIT_actor_drop_entry_main(bg_item_drop_table_c* drop_info, bg_item_dr
     return res;
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: find a free unit for fruit drop and calculate positions */
+static int fruit_set_get_free_unit(xyz_t* pos, xyz_t* target_pos, mActor_name_t fg_item, const xyz_t* src_pos,
+                                   int i, int ut_x, int ut_z, int drop_type, const xyz_t* target_wpos) {
+    static int unit_offset_part[3][2] = { { -1, 0 }, { 1, 0 }, { 0, 1 } };
+    int drop_res;
+
+    if (drop_type < 0 || drop_type >= 3) {
+        drop_type = 0;
+    }
+
+    mFI_UtNum2CenterWpos(target_pos, ut_x + unit_offset_part[drop_type][0],
+                         ut_z + unit_offset_part[drop_type][1]);
+    xyz_t_add(&src_pos[drop_type], target_wpos, pos);
+
+    if ((u16)fg_item == HONEYCOMB) {
+        drop_res = TRUE;
+    } else {
+        drop_res = mFI_search_unit_around_high(pos, EMPTY_NO, NULL);
+    }
+
+    {
+        xyz_t tmp;
+
+        tmp.x = pos->x;
+        tmp.y = pos->y;
+        tmp.z = pos->z;
+        pos->y = mCoBG_GetBgY_OnlyCenter_FromWpos2(tmp, -1.0f);
+    }
+
+    return drop_res;
+}
+
+/* Deluxe: set up a normal fruit drop (when a free unit IS found) */
+static void fruit_set_one_nrm(bg_item_drop_c* drop, xyz_t* pos, int i, int drop_res) {
+    mActor_name_t fg_item;
+    u16 type;
+
+    fg_item = drop->fg_item;
+    type = (u16)fg_item >> 12;
+
+    if (type == NAME_TYPE_FTR0 || type == NAME_TYPE_FTR1) {
+        drop->flags = 0x200;
+    } else if ((u16)fg_item >= ITM_MONEY_START && (u16)fg_item <= DLX_MONEY_30000_END) {
+        drop->flags |= 0x1000;
+    } else {
+        drop->flags = 0x100;
+        if ((u16)fg_item == HONEYCOMB && drop_res != 0) {
+            drop->flags |= 0x400;
+        }
+    }
+
+    drop->last_position.y = 0.0f;
+    drop->_7C = 0.25f;
+
+    if (drop->flags & 0x200) {
+        drop->_8A = 1;
+        drop->drop_speed = 26;
+        drop->acceleration_y = 0.15f;
+        drop->_6E = 0;
+    } else if (drop->flags & 0x400) {
+        drop->drop_speed = 5;
+        drop->acceleration_y = -1.2f;
+        drop->_6E = 1;
+    } else {
+        drop->drop_speed = 14 + i * 4;
+        drop->_8A = 1 + i * 4;
+        drop->acceleration_y = -1.2f;
+        drop->_6E = 1;
+    }
+
+    drop->total_distance_y = 0.0f;
+    drop->wait_counter = 0;
+
+    if (IS_ITEM_GRASS(drop->fg_item) || ((u16)drop->fg_item >= ITM_SHELL0 && (u16)drop->fg_item <= ITM_SHELL7)) {
+        xyz_t temp_pos;
+
+        bIT_actor_rand_pos_get_plus(drop->fg_item, &temp_pos, &drop->target_position);
+        xyz_t_move(&drop->target_position, &temp_pos);
+    }
+
+    {
+        f32 dist_xz;
+
+        dist_xz = search_position_distanceXZ(&drop->target_position, &drop->position);
+        func_calc_spec_drop_time(dist_xz, drop->target_position.y - drop->position.y, drop->drop_speed,
+                                 drop->acceleration_y, &drop->velocity_xz, &drop->velocity_y);
+    }
+
+    if (bIT_actor_drop_entry_main(&bIT_CLIP->bg_item_common_p->fruit_drop_info, drop) &&
+        (u16)fg_item != HONEYCOMB) {
+        xyz_t set_pos;
+
+        set_pos.x = drop->target_position.x;
+        set_pos.y = drop->target_position.y;
+        set_pos.z = drop->target_position.z;
+        mFI_SetFG_common(RSV_NO, set_pos, FALSE);
+    }
+
+    xyz_t_move(pos, &drop->target_position);
+}
+
+/* Deluxe: set up a fruit drop when no free unit was found (delete/fade path) */
+static void fruit_set_one_delete(bg_item_drop_c* drop, xyz_t* pos, const xyz_t* target_wpos, int i) {
+    mActor_name_t fg_item_raw;
+    u16 type;
+
+    fg_item_raw = drop->fg_item;
+    type = (u16)fg_item_raw >> 12;
+    drop->flags = 0;
+
+    if (type == NAME_TYPE_FTR0 || type == NAME_TYPE_FTR1) {
+        drop->actorx_p = NULL;
+        drop->flags = 0x200;
+    }
+
+    if (drop->flags & 0x200) {
+        drop->drop_speed = 26;
+        drop->acceleration_y = 0.15f;
+    } else {
+        drop->drop_speed = 14 + i * 4;
+        drop->_8A = 1 + i * 4;
+        drop->acceleration_y = -1.2f;
+    }
+
+    drop->target_position.y = target_wpos->y;
+
+    {
+        static xyz_t fade_ofs = { 0.0f, 0.0f, 0.0f };
+
+        drop->flags |= 0x20 | 0x4;
+        drop->_7C = 0.0f;
+        drop->_78 = 12;
+        drop->_70 = 27;
+        drop->layer = 0;
+        drop->last_position.y = 0.0f;
+
+        if (drop->flags & 0x200) {
+            drop->drop_speed = 26;
+            drop->acceleration_y = 0.15f;
+        } else {
+            drop->drop_speed = 14 + i * 4;
+            drop->acceleration_y = -1.2f;
+        }
+
+        drop->_6E = 0;
+        drop->total_distance_y = 0.0f;
+        drop->wait_counter = 0;
+
+        if (IS_ITEM_GRASS((u16)fg_item_raw) || ((u16)fg_item_raw >= ITM_SHELL0 && (u16)fg_item_raw <= ITM_SHELL7)) {
+            xyz_t temp_pos;
+
+            bIT_actor_rand_pos_get_plus((u16)fg_item_raw, &temp_pos, &drop->target_position);
+            xyz_t_move(&drop->target_position, &temp_pos);
+        }
+
+        {
+            f32 dist_xz;
+
+            dist_xz = search_position_distanceXZ(&drop->target_position, &drop->position);
+            func_calc_spec_drop_time(dist_xz, drop->target_position.y - drop->position.y, drop->drop_speed,
+                                     drop->acceleration_y, &drop->velocity_xz, &drop->velocity_y);
+        }
+
+        bIT_actor_drop_entry_main(&bIT_CLIP->bg_item_common_p->fruit_drop_info, drop);
+        xyz_t_move(pos, &fade_ofs);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static int fruit_set(mActor_name_t fg_item, int ut_x, int ut_z, s16 num, int drop_type, xyz_t* pos,
                      ACTOR* parent_actor) {
     xyz_t drop_pos;
@@ -2537,6 +2709,104 @@ static void bg_item_common_chg_BGDataR(bg_item_common_c* common) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: water a flower in the field by block/unit coordinates */
+static void bg_item_common_water_flower(int bx, int bz, const u16* unit_items_x, const u16* unit_items_z) {
+    GAME_PLAY* play;
+    bg_item_common_c* common;
+    int flower_idx;
+    int i;
+    xyz_t center_pos;
+    f32 radius;
+
+    play = (GAME_PLAY*)Common_Get(clip).bg_item_clip;
+    common = bIT_CLIP->bg_item_common_p;
+
+    if (common == NULL) {
+        return;
+    }
+
+    mFI_UtNum2CenterWpos(&center_pos, bx * UT_X_NUM + bz, 0);
+
+    /* Search for a matching block in the draw table */
+    flower_idx = -1;
+    {
+        int count = common->item_table.count;
+
+        for (i = 0; i < count; i++) {
+            mFI_block_tbl_c* block_tbl = &common->item_table.block_info_tbl[i];
+
+            if (block_tbl->block_x == bx && block_tbl->block_z == bz) {
+                flower_idx = i;
+                break;
+            }
+        }
+    }
+
+    if (flower_idx < 0) {
+        return;
+    }
+
+    /* Check flower watering state */
+    {
+        int state = common->_139E0[flower_idx];
+
+        if (state < 0 || state >= 4) {
+            return;
+        }
+
+        /* Get the draw table for this block */
+        {
+            bg_item_draw_table_c* draw_tbl = &common->draw_table[flower_idx];
+            u16* item_p;
+            bg_item_draw_pos_c* draw_pos;
+            int ut_idx;
+            f32 check_dist_sq;
+
+            if (draw_tbl->draw_flag != 1) {
+                return;
+            }
+
+            radius = 1600.0f;
+            item_p = draw_tbl->draw_data.idx_p;
+            ut_idx = 0x48;
+            draw_pos = &draw_tbl->draw_data.draw_pos[item_p[ut_idx]];
+
+            while (draw_pos->next_add_cnt != 256) {
+                f32 dx;
+                f32 dz;
+
+                dx = draw_pos->mtxf.mf[3][0] - center_pos.x;
+                dz = draw_pos->mtxf.mf[3][2] - center_pos.z;
+                check_dist_sq = dx * dx + dz * dz;
+
+                if (check_dist_sq <= radius) {
+                    u8 flags = draw_pos->cull_flag;
+
+                    if ((flags & (1 << 6)) == 0) {
+                        u8 new_flags;
+
+                        new_flags = flags | (1 << 6);
+                        draw_pos->cull_flag = new_flags;
+
+                        {
+                            f32 rnd = RANDOM_F(1.0f);
+
+                            draw_pos->sub_idx = (s8)((int)(rnd * 256.0f) + 0x80);
+                        }
+                        return;
+                    }
+                }
+
+                draw_pos += draw_pos->next_add_cnt;
+            }
+        }
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void bg_item_common_outPutData(const GAME_PLAY* const play, bg_item_draw_pos_c* const draw_pos, const s16 next, int gfx_idx,
                                       const xyz_t* const pos) {
     Matrix_translate(pos->x, pos->y, pos->z, MTX_LOAD);
@@ -2545,6 +2815,105 @@ static void bg_item_common_outPutData(const GAME_PLAY* const play, bg_item_draw_
     draw_pos->next_add_cnt = next;
     draw_pos->sub_idx = gfx_idx;
 }
+
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: classify a single foreground item into the draw table entry */
+static void bg_item_common_classifyitemDataTable_entry(mActor_name_t fg_item, const mCoBG_Collision_u* col,
+                                                       const bg_item_draw_part_table_c* draw_part_table,
+                                                       bg_item_type_data_c** type_data_table,
+                                                       bg_item_draw_pos_c* draw_pos,
+                                                       const u16* deposit, const u16* flower_deposit,
+                                                       int ut_x, int ut_z,
+                                                       f32 bx_pos, f32 bz_pos, f32 block_height, f32 height_val,
+                                                       u16* start_idx_tbl, int idx) {
+    bg_item_type_data_c type_data;
+    int flag;
+    u8 is_watered;
+
+    is_watered = 0;
+
+    if ((u16)fg_item == EMPTY_NO) {
+        return;
+    }
+
+    fg_no2fg_type(fg_item, &type_data, (mCoBG_Collision_u*)col, type_data_table);
+
+    if (deposit != NULL) {
+        u16 dep_val = *deposit;
+
+        if ((dep_val >> ut_x) & 1) {
+            if (type_data.type != bIT_DRAW_TYPE_FISH2) {
+                int hole_no;
+
+                hole_no = mCoBG_GetHoleNumber_ClData((mCoBG_Collision_u*)col);
+                if (hole_no < 0) {
+                    return;
+                }
+
+                {
+                    bg_item_type_data_c* src_data = type_data_table[bIT_TYPE_CAT_CRACK];
+
+                    type_data._00 = src_data->_00;
+                    type_data.type = src_data->type;
+                    type_data.pos_x_tbl_p = src_data->pos_x_tbl_p;
+                    type_data.pos_z_tbl_p = src_data->pos_z_tbl_p;
+                }
+
+                if (mCoBG_CheckSandHole_ClData((mCoBG_Collision_u*)col) != 0) {
+                    type_data.type = bIT_DRAW_TYPE_CRACK00_S;
+                }
+
+                type_data._00 = hole_no;
+                goto do_output;
+            }
+        }
+    }
+
+    /* Check if this is a flower that can be watered */
+    if (flower_deposit != NULL) {
+        u16 fg = (u16)fg_item;
+
+        if ((fg >= DLX_FLOWER_RANGE1_START && fg <= DLX_FLOWER_RANGE1_END) ||
+            (fg >= DLX_FLOWER_RANGE2_START && fg <= DLX_FLOWER_RANGE2_END) ||
+            (fg >= (ENV_START + 60) && fg <= (ENV_START + 77))) {
+            if ((*flower_deposit >> ut_x) & 1) {
+                is_watered = 1;
+            }
+        }
+    }
+
+do_output:
+    {
+        int type;
+        xyz_t pos;
+        int before_start;
+        int diff;
+
+        type = type_data.type;
+        pos.x = bx_pos + type_data.pos_x_tbl_p[ut_x];
+        pos.z = bz_pos + type_data.pos_z_tbl_p[ut_z];
+
+        if (draw_part_table[type].flags & 2) {
+            pos.x += rnd_data_x[ut_x & 3][ut_z & 3];
+            pos.z += rnd_data_z[ut_x & 3][ut_z & 3];
+        }
+
+        if ((u16)fg_item == ITM_KNIFE_AND_FORK) {
+            pos.y = mCoBG_GetBgY_OnlyCenter_FromWpos(pos, 0.0f);
+        } else {
+            pos.y = height_val * 10.0f + block_height;
+        }
+
+        before_start = start_idx_tbl[type];
+        start_idx_tbl[type] = idx;
+        diff = before_start - idx;
+        bg_item_common_outPutData(NULL, draw_pos, (s16)diff, type_data._00, &pos);
+        draw_pos->cull_flag = is_watered;
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
 
 static void bg_item_common_classifyitemDataTable(const GAME_PLAY* const play, bg_item_draw_table_c* draw_table,
                                                  const mFI_block_tbl_c* block_table, u16* start_idx_tbl,
@@ -3035,6 +3404,47 @@ static void bg_item_common_draw_loop_type1(GRAPH* graph, Gfx** gfx_pp, bg_item_d
         draw_pos += draw_pos->next_add_cnt;
     }
 }
+
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: draw loop for Christmas tree lights with colored prim colors */
+static void bg_item_common_draw_loop_type1_xtree(GRAPH* graph, Gfx** gfx_pp, bg_item_draw_list_c* draw_list,
+                                                 bg_item_draw_pos_c* draw_pos, Gfx** display_list_table) {
+    static xyz_t draw_scale = { 0.01f, 0.01f, 0.01f };
+    Gfx* dl = display_list_table[draw_list->mat_idx];
+
+    gSPDisplayList((*gfx_pp)++, display_list_table[draw_list->gfx_idx]);
+
+    while (draw_pos->next_add_cnt != 256) {
+        if (draw_pos->cull_flag == FALSE) {
+            bg_item_type_data_c* type_info;
+
+            Matrix_translate_scale_xyz_t(&draw_pos->mtxf.mf[0][0], &draw_scale, MTX_LOAD);
+            gSPMatrix((*gfx_pp)++, _Matrix_to_Mtx_new(graph), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+
+            type_info = (bg_item_type_data_c*)draw_pos->_04;
+
+            if (type_info->type == 0) {
+                gDPSetPrimColor((*gfx_pp)++, 0, 128, 255, 255, 100, 255);
+            } else if (type_info->type == 1) {
+                gDPSetPrimColor((*gfx_pp)++, 0, 128, 100, 255, 255, 255);
+            } else {
+                gDPSetPrimColor((*gfx_pp)++, 0, 128, 255, 100, 255, 255);
+            }
+
+            gSPDisplayList((*gfx_pp)++, dl);
+        }
+
+        draw_pos += draw_pos->next_add_cnt;
+    }
+
+    gDPPipeSync((*gfx_pp)++);
+    gDPSetPrimColor((*gfx_pp)++, 0, 128, 255, 255, 255, 255);
+    gSPLoadGeometryMode((*gfx_pp)++, G_ZBUFFER | G_SHADE | G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADING_SMOOTH);
+    gDPSetCombineLERP((*gfx_pp)++, TEXEL0, 0, SHADE, 0, 0, 0, 0, TEXEL0, PRIMITIVE, 0, COMBINED, 0, 0, 0, 0, COMBINED);
+}
+
+#endif /* VERSION >= VER_DELUXE */
 
 static void bg_item_common_s_draw_loop_type1(GRAPH* graph, Gfx** gfx_pp, bg_item_draw_list_c* draw_list,
                                              int shadow_vtx_count, Vtx* shadow_vtx, bg_item_draw_pos_c* draw_pos,

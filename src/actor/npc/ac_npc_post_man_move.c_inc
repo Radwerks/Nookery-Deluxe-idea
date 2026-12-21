@@ -38,7 +38,12 @@ static void aPMAN_check_culling(NPC_POST_MAN* actor, GAME_PLAY* play) {
             int bz;
 
             if (playerx != NULL && mFI_Wpos2BlockNum(&bx, &bz, playerx->world.position)) {
+#if VERSION >= VER_DELUXE
+                /* Deluxe: Pete stays visible from further away */
+                if (ABS(bx - actor->npc_class.actor_class.block_x) > 2 || ABS(bz - actor->npc_class.actor_class.block_z) > 2) {
+#else
                 if (ABS(bx - actor->npc_class.actor_class.block_x) > 1 || ABS(bz - actor->npc_class.actor_class.block_z) > 1) {
+#endif
                     Actor_delete((ACTOR*)actor);
                 }
             }
@@ -214,9 +219,16 @@ static void aPMAN_hover(NPC_POST_MAN* actor, GAME_PLAY* play) {
 
 static void aPMAN_landing(NPC_POST_MAN* actor, GAME_PLAY* play) {
     if (actor->npc_class.actor_class.bg_collision_check.result.on_ground) {
-        actor->npc_class.actor_class.speed = 0.0f;
-        actor->npc_class.movement.speed.acceleration = 0.0f;
-        actor->npc_class.movement.speed.deceleration = 0.0f;
+#if VERSION >= VER_DELUXE
+                /* Deluxe: Pete flies away more slowly so player can spot him */
+                actor->npc_class.movement.speed.max_speed = 1.2f;
+                actor->npc_class.movement.speed.acceleration = 0.1f;
+                actor->npc_class.movement.speed.deceleration = 0.1f;
+#else
+                actor->npc_class.movement.speed.max_speed = 2.0f;
+                actor->npc_class.movement.speed.acceleration = 0.2f;
+                actor->npc_class.movement.speed.deceleration = 0.2f;
+#endif
     }
 
     if (actor->npc_class.draw.main_animation_state == cKF_STATE_STOPPED) {
@@ -522,6 +534,52 @@ static void aPMAN_setupAction(NPC_POST_MAN* actor, GAME_PLAY* play, u8 action) {
     aPMAN_init_proc(actor, play, action);
     aPMAN_set_talk_permit(actor, action);
 }
+
+#if VERSION >= VER_DELUXE
+
+static void aPMAN_set_music_str(NPC_POST_MAN* actor) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+    u8 str[mBGM_MUSIC_NAME_LEN];
+
+    mBGM_GetCurrentMusicName(str);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, str, mBGM_MUSIC_NAME_LEN);
+}
+
+static void aPMAN_present_start_wait(NPC_POST_MAN* actor, GAME_PLAY* play) {
+    int value = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 0x1);
+
+    if (value == 0x2) {
+        aPMAN_setupAction(actor, play, aPMAN_ACT_DELIVERY);
+    }
+}
+
+static void aPMAN_present_trans_takeout(NPC_POST_MAN* actor, GAME_PLAY* play) {
+    if (actor->npc_class.left_hand.item_actor_p == NULL) {
+        ACTOR* item_actor = CLIP(handOverItem_clip)->birth_proc(
+            EMPTY_NO, 0x7, 0x1, (ACTOR*)actor);
+
+        if (item_actor) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc((ACTOR*)actor, 0x1);
+            actor->npc_class.left_hand.item_actor_p = item_actor;
+        }
+    }
+
+    if (actor->npc_class.draw.main_animation_state == cKF_STATE_STOPPED) {
+        if (CLIP(handOverItem_clip)->master_actor == (ACTOR*)actor) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc(
+                (ACTOR*)actor, aHOI_REQUEST_TRANS_WAIT);
+            aPMAN_setupAction(actor, play, aPMAN_ACT_TALK_END_WAIT);
+        }
+    }
+}
+
+static void aPMAN_present_trans_wait(NPC_POST_MAN* actor, GAME_PLAY* play) {
+    if (CLIP(handOverItem_clip)->master_actor != (ACTOR*)actor) {
+        aPMAN_setupAction(actor, play, aPMAN_ACT_TALK_END_WAIT);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
 
 static void aPMAN_actor_move(ACTOR* actorx, GAME* game) {
     NPC_POST_MAN* actor = (NPC_POST_MAN*)actorx;

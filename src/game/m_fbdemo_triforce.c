@@ -5,6 +5,7 @@
 #include "libultra/gu.h"
 #include "libultra/libultra.h"
 #include "m_rcp.h"
+#include "main.h"
 
 void fbdemo_triforce_startup(fbdemo_triforce* this) {
   this->finished = 0;
@@ -14,9 +15,14 @@ void fbdemo_triforce_startup(fbdemo_triforce* this) {
   } else {
     this->txt = 0x224;
   }
-
+#if VERSION >= VER_DELUXE
+  guPerspective(&this->perspmtx, &this->normal, 60.0f,
+                widescreen_enabled ? (16.0f / 9.0f) : (4.0f / 3.0f),
+                10.0f, 12800.0f, 1.0f);
+#else
   guPerspective(&this->perspmtx, &this->normal, 60.0f, 4.0f / 3.0f, 10.0f,
                 12800.0f, 1.0f);
+#endif
   guLookAt(&this->lookatmtx, 0.0f, 0.0f, 400.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
            0.0f);
 }

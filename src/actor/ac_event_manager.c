@@ -356,7 +356,39 @@ struct event_control_s {
     BlockOrUnit_c block;
 };
 
+#if VERSION >= VER_DELUXE
+int dokutu_start(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl);
+int dokutu_stop(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl);
+int dokutu_in(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl);
+int dokutu_behind(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl);
+#endif
+
 static int fluc = 0;
+
+#if VERSION >= VER_DELUXE
+static u8 dokutu_save[4];
+
+static int init_sp_dokutu(void) {
+    int i;
+    int j;
+    u8 val;
+
+    dokutu_save[0] = 0;
+    for (i = 0; i < 3; i++) {
+        f32 rnd = fqrand();
+
+        val = (u8)((f32)(15 - i) * rnd);
+        for (j = 0; j < i; j++) {
+            if ((u8)val >= dokutu_save[j + 1]) {
+                val = (u8)(val + 1);
+            }
+        }
+        dokutu_save[i + 1] = val;
+    }
+
+    return TRUE;
+}
+#endif
 
 static int init_sp_bargain(void) {
     int cat_table[4] = { mSP_KIND_FURNITURE, mSP_KIND_CARPET, mSP_KIND_WALLPAPER, mSP_KIND_CLOTH };
@@ -411,7 +443,7 @@ static int init_sp_bargain(void) {
 
     cat_idx = start_day.md % 4;
     cat = cat_table[cat_idx];
-    
+
     item_count = 1 + ((int)rtc_time->sec % 3);
     if (item_count > item_count_table[shop_level]) {
         item_count = item_count_table[shop_level];
@@ -2271,6 +2303,58 @@ static int artist_behind(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl) 
 
     return FALSE;
 }
+
+#if VERSION >= VER_DELUXE
+int dokutu_start(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl) {
+    int ret = 2;
+
+    if (mEv_check_keep(ctrl->type) == FALSE) {
+        mEv_set_keep(ctrl->type);
+        ret = 1;
+    }
+
+    if (ret != 0) {
+        spppp = make_actor_in_free_block(evmgr, ctrl, SP_NPC_EV_DOKUTU, 0x51, 1);
+        mEv_EventON(mEv_SPNPC_DOKUTU);
+    }
+
+    return ret;
+}
+
+int dokutu_stop(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl) {
+    int ret = 2;
+
+    if (mEv_check_keep(ctrl->type) != FALSE) {
+        mEv_clear_keep(ctrl->type);
+        ret = 1;
+    }
+
+    spppp = NULL;
+    mEv_EventOFF(mEv_SPNPC_DOKUTU);
+    mEv_make_new_special_event();
+
+    return ret;
+}
+
+int dokutu_in(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl) {
+    mEv_place_data_c* place_res = show_actor_at_wade(evmgr, ctrl, 0x51);
+
+    if (place_res == aEvMgr_SHOW_ACTOR_RESULT_NOT_SHOWN) {
+        return 2;
+    }
+
+    return place_res != 0;
+}
+
+int dokutu_behind(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl) {
+    if (mEv_check_status(ctrl->type, mEv_STATUS_TALK) && walk_actor_at_wade(evmgr, ctrl, 0x51) != 0) {
+        mEv_clear_status(ctrl->type, mEv_STATUS_TALK);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+#endif /* VERSION >= VER_DELUXE */
 
 static int broker_start(EVENT_MANAGER_ACTOR* evmgr, aEvMgr_event_ctrl_c* ctrl) {
     int ret = 2;

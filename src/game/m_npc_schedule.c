@@ -1,6 +1,9 @@
 #include "m_npc_schedule.h"
 
 #include "m_common_data.h"
+#if VERSION >= VER_DELUXE
+#include "m_ordinance.h"
+#endif
 
 #define mNPS_TIME_2_SEC(hour, min, sec) ((hour) * 3600 + (min) * 60 + (sec))
 #define mNPS_MAKE_SCHEDULE_TABLE(sched_data) { ARRAY_SIZE(sched_data, mNPS_schedule_data_c), sched_data }
@@ -151,8 +154,27 @@ extern void mNPS_reset_schedule_area(AnmPersonalID_c* anm_id) {
 
 static void mNPS_schedule_manager_sub(mNPS_schedule_c* schedule, int forced_ticks) {
   int now_sec = Common_Get(time.now_sec);
-  int count = schedule->data_table->count;
-  mNPS_schedule_data_c* schedule_entry = schedule->data_table->sched_data;
+  int count;
+  mNPS_schedule_data_c* schedule_entry;
+
+#if VERSION >= VER_DELUXE
+  {
+    int shift = mOR_GetTimeShift();
+    if (shift == mOR_TIME_SHIFT_EARLY) {
+      now_sec += 3 * 3600; /* Early Bird: NPCs act 3 hours ahead */
+    } else if (shift == mOR_TIME_SHIFT_LATE) {
+      now_sec -= 3 * 3600; /* Night Owl: NPCs act 3 hours behind */
+    }
+    if (now_sec < 0) {
+      now_sec += 86400;
+    } else if (now_sec >= 86400) {
+      now_sec -= 86400;
+    }
+  }
+#endif
+
+  count = schedule->data_table->count;
+  schedule_entry = schedule->data_table->sched_data;
 
   /* Locate our current scehdule entry */
   for (count; count != 0; count--) {
@@ -245,3 +267,33 @@ extern void mNPS_set_all_schedule_area() {
 
   mNPS_schedule_manager();
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: rectify NPC home status check (132B).
+ * Verifies that the NPC's scheduled 'is_home' state matches the
+ * actual animal data. If the animal says it's home but the schedule
+ * says field (or vice versa), force the schedule to match. */
+extern void mNPS_rectify_is_home(AnmPersonalID_c* anm_id, int is_home) {
+  mNPS_schedule_c* schedule;
+
+  if (anm_id == NULL) {
+    return;
+  }
+
+  schedule = mNPS_get_schedule_area(anm_id);
+  if (schedule == NULL) {
+    return;
+  }
+
+  if (is_home) {
+    if (schedule->current_type == mNPS_SCHED_FIELD) {
+      schedule->current_type = mNPS_SCHED_IN_HOUSE;
+    }
+  } else {
+    if (schedule->current_type == mNPS_SCHED_IN_HOUSE ||
+        schedule->current_type == mNPS_SCHED_SLEEP) {
+      schedule->current_type = mNPS_SCHED_FIELD;
+    }
+  }
+}
+#endif /* VER_DELUXE */

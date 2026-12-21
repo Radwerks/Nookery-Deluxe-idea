@@ -172,7 +172,11 @@ static void eDashAsimoto_ct(eEC_Effect_c* effect, GAME* game, void* ct_arg) {
         #ifdef BUGFIXES
         &eDashAsimoto_FineDay,
         #else
+        #if VERSION >= VER_DELUXE
+        &eDashAsimoto_FineDay,
+        #else
         NULL,
+        #endif
         #endif
     };
     // clang-format on

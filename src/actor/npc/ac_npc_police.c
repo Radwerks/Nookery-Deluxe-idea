@@ -5,6 +5,7 @@
 #include "m_msg.h"
 #include "m_font.h"
 #include "m_string.h"
+#include "m_bgm.h"
 
 enum {
     aPOL_ACT_TAISOU,

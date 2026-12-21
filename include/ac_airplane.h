@@ -56,6 +56,13 @@ typedef struct airplane_s {
 
 extern ACTOR_PROFILE Airplane_Profile;
 
+#if VERSION >= VER_DELUXE
+extern int aAP_PlayerStateOK(GAME* game);
+extern s16 aAP_Get_flow_angle(ACTOR* actorx);
+extern void aAP_effect_hamon(ACTOR* actorx, GAME* game, s16 arg);
+extern void aAp_ReleasePlayerLock(ACTOR* actorx, GAME* game);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

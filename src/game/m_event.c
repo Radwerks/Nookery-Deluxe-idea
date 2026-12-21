@@ -257,6 +257,23 @@ extern void mEv_UnSetFirstIntro() {
     }
 }
 
+#if VERSION >= VER_DELUXE
+extern void mEv_SkipFirstJobIntro() {
+    u32 player_no = Common_Get(player_no);
+
+    if (player_no < PLAYER_NUM) {
+        /* Clear the FirstJob event flag (no more chores) */
+        mEv_EventOFF(mEv_SAVED_FIRSTJOB_PLR0 + player_no);
+
+        /* Clear the FirstIntro event flag (no more house-selection intro) */
+        mEv_EventOFF(mEv_SAVED_FIRSTINTRO_PLR0 + player_no);
+
+        /* Skip ahead to HRA wait (normally set when chores complete) */
+        mEv_EventON(mEv_SAVED_HRAWAIT_PLR0 + player_no);
+    }
+}
+#endif
+
 extern void mEv_SetGateway() {
     u32 player_no = Common_Get(player_no);
 
@@ -3037,3 +3054,81 @@ extern void mMC_set_time() {
 
     lbRTC_TimeCopy(&mask_cat->time, rtc_time);
 }
+
+#if VERSION >= VER_GAFU01_00
+/* Deluxe: reset special event occurrence chance (76B)
+ * Clears the special event scheduling state so a new random
+ * special event can be rolled. Called after reset stone interaction. */
+extern void reset_special_event_occur_chance(void) {
+    Save_Get(event_save_common).dates[mEv_SAVE_DATE_SPECIAL0] = 0;
+    Save_Get(event_save_common).dates[mEv_SAVE_DATE_SPECIAL1] = 0;
+    Save_Get(event_save_common).dates[mEv_SAVE_DATE_SPECIAL2] = 0;
+    Save_Get(event_save_common).dates[mEv_SAVE_DATE_SPECIAL3] = 0;
+}
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: increment special event chance counter (100B).
+ * Increases the chance for a special event to occur by advancing
+ * the special event date forward by one day. */
+extern void increment_special_event_chance(void) {
+    u16 date = Save_Get(event_save_common).dates[mEv_SAVE_DATE_SPECIAL1];
+
+    if (date != 0) {
+        date = after_n_day(date, -1);
+        Save_Get(event_save_common).dates[mEv_SAVE_DATE_SPECIAL1] = date;
+    }
+}
+
+/* Deluxe: clear special event chance counter (52B).
+ * Resets the special event chance for a given player slot. */
+extern void clear_special_event_chance(int player_no) {
+    if (player_no >= 0 && player_no < PLAYER_NUM) {
+        Save_Get(event_save_common).dates[mEv_SAVE_DATE_SPECIAL1] = 0;
+    }
+}
+#endif /* VER_DELUXE */
+
+/* Deluxe: extract and decode calendar event from schedule entry (84B).
+ * Resolves encoded month/day/hour fields and checks if today falls
+ * within the event's date range. */
+static int mEv_extract_calendar_event(mEv_schedule_c* sched) {
+    mEv_schedule_date_u today_date;
+    lbRTC_time_c* rtc_time = Common_GetPointer(time.rtc_time);
+
+    today_date.d.month = rtc_time->month;
+    today_date.d.day = rtc_time->day;
+    today_date.d._2 = 0;
+    today_date.d.hour = rtc_time->hour;
+
+    sched->date[0].raw = decode_date(sched->date[0].raw);
+    sched->date[1].raw = decode_date(sched->date[1].raw);
+
+    return check_date_range(today_date.md, sched->date[0].md, sched->date[1].md);
+}
+
+/* Deluxe: check if any calendar event is currently running (164B).
+ * Iterates the event schedule table, decodes each entry, and returns
+ * TRUE if a scheduled calendar event is active right now. Only checks
+ * after 6 AM (the AC day boundary). */
+extern int mEv_check_run_calendar_event(void) {
+    mEv_schedule_c sched;
+    lbRTC_time_c* rtc_time = Common_GetPointer(time.rtc_time);
+    int i;
+
+    if (rtc_time->hour < 6) {
+        return FALSE;
+    }
+
+    for (i = 0; i < ARRAY_COUNT(event_schedule_data); i++) {
+        memcpy(&sched, &event_schedule_data[i], sizeof(mEv_schedule_c));
+
+        if (mEv_extract_calendar_event(&sched)) {
+            if (sched.type >= 0 && mEv_check_status(sched.type, mEv_STATUS_ACTIVE)) {
+                return TRUE;
+            }
+        }
+    }
+
+    return FALSE;
+}
+#endif

@@ -5,6 +5,13 @@
 #include "m_all_grow.h"
 #include "libultra/libultra.h"
 
+#if VERSION >= VER_DELUXE
+#include "m_mail.h"
+#include "m_player.h"
+#include "m_private.h"
+#include "m_land.h"
+#endif
+
 static int l_good_block_num = 0;
 static int l_field_assessment_rank = 0;
 
@@ -31,6 +38,36 @@ extern int mFAs_CheckGoodField() {
     return res;
 }
 
+#if VERSION >= VER_DELUXE
+/* Deluxe: send golden watering can to player who achieved perfect town */
+static void mFAs_SendGoldenWateringCanReward(void) {
+    int player_no;
+
+    for (player_no = 0; player_no < PLAYER_NUM; player_no++) {
+        Private_c* priv = Save_GetPointer(private_data[player_no]);
+
+        if (priv->exists == TRUE) {
+            /* Check if this player already received the golden watering can */
+            if ((priv->golden_items_collected & (1 << mPlayer_GOLDEN_ITEM_TYPE_WATERING_CAN)) == 0) {
+                /* Mark as received */
+                priv->golden_items_collected |= (1 << mPlayer_GOLDEN_ITEM_TYPE_WATERING_CAN);
+
+                /* Send mail with golden watering can attached */
+                mMl_send_mail(
+                    &priv->player_ID,
+                    player_no,
+                    ITM_GOLDEN_WATERING_CAN_PRESENT,
+                    ITM_PAPER55,
+                    0x22B, /* museum donation success letter template */
+                    mLd_GetLandName(),
+                    0
+                );
+            }
+        }
+    }
+}
+#endif
+
 static void mFAs_SetGoodField(int rank) {
     mFAs_GoodField_c* good_field = Save_GetPointer(good_field);
     lbRTC_time_c* rtc_time = Common_GetPointer(time.rtc_time);
@@ -48,6 +85,14 @@ static void mFAs_SetGoodField(int rank) {
                     } else {
                         good_field->perfect_day_streak += day_interval;
                     }
+
+#if VERSION >= VER_DELUXE
+                    /* Award golden watering can when streak first reaches threshold */
+                    if (good_field->perfect_day_streak >= mFAs_PERFECT_DAY_STREAK_MAX) {
+                        mFAs_SendGoldenWateringCanReward();
+                    }
+#endif
+
                 }
             } else {
                 lbRTC_TimeCopy(&good_field->renew_time, rtc_time);

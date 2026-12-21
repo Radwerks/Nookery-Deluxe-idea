@@ -18,6 +18,10 @@ extern void common_data_reinit(){
     Common_Set(demo_profiles[1], mAc_PROFILE_NUM); /* cleared state */
     Common_Set(pad_connected, state);
 
+#if VERSION >= VER_DELUXE
+    mCD_SET_FREE_CAMERA_MODE(FALSE); /* disabled: skips wade transitions, preventing block actor spawning */
+#endif
+
     mFRm_ClearSaveCheckData(Save_GetPointer(save_check));
 }
 

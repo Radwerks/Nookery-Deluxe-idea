@@ -636,6 +636,20 @@ extern void mPr_SetPossessionItem(Private_c* priv, int idx, mActor_name_t item, 
             cond = mPr_ITEM_COND_PRESENT;
             break;
         }
+
+#if VERSION >= VER_DELUXE
+        case ITM_GOLDEN_WATERING_CAN_PRESENT: {
+            item = ITM_GOLDEN_WATERING_CAN;
+            cond = mPr_ITEM_COND_PRESENT;
+            break;
+        }
+
+        case ITM_GOLDEN_SLINGSHOT_PRESENT: {
+            item = ITM_GOLDEN_SLINGSHOT;
+            cond = mPr_ITEM_COND_PRESENT;
+            break;
+        }
+#endif
     }
 
     priv->inventory.pockets[idx] = item;
@@ -1486,7 +1500,33 @@ extern void mPr_PrintMapInfo_debug(gfxprint_t* gfxprint) {
     }
 }
 
-#ifdef PC_ENHANCEMENTS
+#if defined(PC_ENHANCEMENTS) || VERSION >= VER_DELUXE
+#if VERSION >= VER_DELUXE
+/* Deluxe: reset shopping card spend sum */
+extern void mPr_ResetShoppingCardSpendSum(void) {
+    Now_Private->shopping_card_spend_sum = 0;
+}
+
+/* Deluxe: get total bells (wallet + bank) */
+extern u32 mPr_GetPossessionBells(void) {
+    u32 total;
+
+    total = Now_Private->inventory.wallet;
+    total += Now_Private->bank_account;
+    return total;
+}
+
+/* Deluxe: get free space for more bells */
+extern u32 mPr_GetFreeSpaceForBells(void) {
+    u32 wallet_free;
+    u32 bank_free;
+
+    wallet_free = mPr_WALLET_MAX - Now_Private->inventory.wallet;
+    bank_free = mPr_DEPOSIT_MAX - Now_Private->bank_account;
+    return wallet_free + bank_free;
+}
+#endif
+
 /* bell amount for a money-bag item, 0 if not one */
 extern u32 mPr_GetAmountForMoneyItem(mActor_name_t item) {
     int type = mNT_get_itemTableNo(item);
@@ -1520,4 +1560,45 @@ extern int mPr_GivePossessionBells(u32 amount) {
     return TRUE;
 }
 
+#if VERSION >= VER_DELUXE
+/* Deluxe: money bag holding exactly this amount (inverse of mPr_GetAmountForMoneyItem).
+ * Returns EMPTY_NO when no single bag can hold the amount, so callers never round bells away. */
+extern mActor_name_t mPr_GetMoneyItemForAmount(u32 amount) {
+    switch (amount) {
+        case 1000: return (mActor_name_t)(ITM_MONEY_START + 0);
+        case 10000: return (mActor_name_t)(ITM_MONEY_START + 1);
+        case 30000: return (mActor_name_t)(ITM_MONEY_START + 2);
+    }
+
+    if (amount >= 100 && amount <= 900 && (amount % 100) == 0) {
+        return (mActor_name_t)(ITM_MONEY_START + 2 + amount / 100);
+    }
+    if (amount >= 2000 && amount <= 99000 && (amount % 1000) == 0) {
+        return (mActor_name_t)(ITM_MONEY_START + 0x0B + amount / 1000);
+    }
+
+    return EMPTY_NO;
+}
+
+/* Deluxe: take bells from player (new version) */
+extern int mPr_TakePossessionBellsNew(u32 amount) {
+    u32 total;
+
+    total = Now_Private->inventory.wallet + Now_Private->bank_account;
+    if (amount > total) {
+        return FALSE;
+    }
+
+    if (amount <= Now_Private->inventory.wallet) {
+        Now_Private->inventory.wallet -= amount;
+    } else {
+        amount -= Now_Private->inventory.wallet;
+        Now_Private->inventory.wallet = 0;
+        Now_Private->bank_account -= amount;
+    }
+
+    return TRUE;
+}
 #endif
+
+#endif /* PC_ENHANCEMENTS || VER_DELUXE */

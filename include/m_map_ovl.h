@@ -120,6 +120,9 @@ struct map_overlay_s {
 extern void mMP_map_ovl_set_proc(Submenu* submenu);
 extern void mMP_map_ovl_construct(Submenu* submenu);
 extern void mMP_map_ovl_destruct(Submenu* submenu);
+#if VERSION >= VER_DELUXE
+extern void mMP_map_ovl_init_block_preview(void);
+#endif
 
 #ifdef __cplusplus
 }

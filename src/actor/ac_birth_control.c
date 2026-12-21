@@ -413,6 +413,49 @@ static void aBC_actor_ct(ACTOR* actorx, GAME* game) {
   birth_control->nearby_retry_bitfield[1] = 0;
   birth_control->nearby_retry_bitfield[2] = 0;
 }
+#if VERSION >= VER_DELUXE
+static void aBC_dump_all_structures(void) {
+    static int dump_done = FALSE;
+    int bx;
+    int bz;
+    int ut_x;
+    int ut_z;
+    int abs_x;
+    int abs_z;
+    mActor_name_t* fg_p;
+    int count = 0;
+
+    if (dump_done == TRUE) {
+        return;
+    }
+
+    if (mFI_CheckFieldData() == FALSE) {
+        return;
+    }
+
+    dump_done = TRUE;
+
+    osSyncPrintf("[FG_DUMP] === SCANNING ALL BLOCKS FOR STRUCTURES ===\n");
+
+    for (bz = 0; bz < BLOCK_Z_NUM; bz++) {
+        for (bx = 0; bx < BLOCK_X_NUM; bx++) {
+            for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+                for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+                    abs_x = bx * UT_X_NUM + ut_x;
+                    abs_z = bz * UT_Z_NUM + ut_z;
+                    fg_p = mFI_UtNum2UtFG(abs_x, abs_z);
+                    if (fg_p != NULL && ITEM_NAME_GET_TYPE(*fg_p) == NAME_TYPE_STRUCT) {
+                        osSyncPrintf("[FG_DUMP] block=(%d,%d) ut=(%d,%d) item=0x%04X\n", bx, bz, ut_x, ut_z, *fg_p);
+                        count++;
+                    }
+                }
+            }
+        }
+    }
+
+    osSyncPrintf("[FG_DUMP] === DONE total=%d ===\n", count);
+}
+#endif /* VERSION >= VER_DELUXE */
 
 static void aBC_actor_move(ACTOR* actorx, GAME* game) {
   BIRTH_CONTROL_ACTOR* birth_control = (BIRTH_CONTROL_ACTOR*)actorx;
@@ -447,6 +490,11 @@ static void aBC_actor_move(ACTOR* actorx, GAME* game) {
   g_fdinfo->born_actor = FALSE;
   
   if (play->game.pad_initialized == TRUE) {
+
+#if VERSION >= VER_DELUXE
+    aBC_dump_all_structures();
+#endif
+
     if (birth_control->setup_actor_flag) {
       aBC_deleteActor_part(play, ACTOR_PART_ITEM);
       aBC_setupActor(birth_control, play, play->block_table.block_x, play->block_table.block_z);
@@ -483,3 +531,80 @@ static void aBC_actor_move(ACTOR* actorx, GAME* game) {
     birth_control->move_actor_list_exists_flag = FALSE;
   }
 }
+
+#if VERSION >= VER_DELUXE
+extern void aBC_spawn_actors_in_nearby_blocks(BIRTH_CONTROL_ACTOR* birth_control, GAME_PLAY* play) {
+    int bx = play->block_table.block_x;
+    int bz = play->block_table.block_z;
+    int dx;
+    int dz;
+
+    for (dz = -1; dz <= 1; dz++) {
+        for (dx = -1; dx <= 1; dx++) {
+            int nbx = bx + dx;
+            int nbz = bz + dz;
+
+            if (dx == 0 && dz == 0) {
+                continue;
+            }
+
+            if (nbx >= 0 && nbx < BLOCK_X_NUM && nbz >= 0 && nbz < BLOCK_Z_NUM) {
+                mFM_move_actor_c* mv_actor_list = mFI_MoveActorListDma(nbx, nbz);
+
+                if (mv_actor_list != NULL) {
+                    u16 mv_actor_bitfield = mFI_GetMoveActorBitData(nbx, nbz);
+                    int i;
+
+                    for (i = 0; i < mFM_MOVE_ACTOR_NUM; i++) {
+                        if (((mv_actor_bitfield >> i) & 1) == 1) {
+                            mActor_name_t mv_actor_name = mv_actor_list[i].name_id;
+
+                            switch (ITEM_NAME_GET_TYPE(mv_actor_name)) {
+                                case NAME_TYPE_ITEM2: {
+                                    f32 pos_x = nbx * mFI_BK_WORLDSIZE_X_F + aBC_pos_table[mv_actor_list[i].ut_x];
+                                    f32 pos_z = nbz * mFI_BK_WORLDSIZE_Z_F + aBC_pos_table[mv_actor_list[i].ut_z];
+
+                                    aBC_setupCommonMvActor(play, &mv_actor_list[i], i,
+                                                           move_obj_profile_table[mv_actor_name - ETC_START],
+                                                           pos_x, pos_z);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+extern void aBC_check_update_actors_in_nearby_blocks(BIRTH_CONTROL_ACTOR* birth_control, GAME_PLAY* play) {
+    int bx = play->block_table.block_x;
+    int bz = play->block_table.block_z;
+    int dx;
+    int dz;
+
+    for (dz = -1; dz <= 1; dz++) {
+        for (dx = -1; dx <= 1; dx++) {
+            int nbx = bx + dx;
+            int nbz = bz + dz;
+
+            if (dx == 0 && dz == 0) {
+                continue;
+            }
+
+            if (nbx >= 0 && nbx < BLOCK_X_NUM && nbz >= 0 && nbz < BLOCK_Z_NUM) {
+                u16 mv_actor_bitfield = mFI_GetMoveActorBitData(nbx, nbz);
+
+                if (mv_actor_bitfield != 0) {
+                    mNpc_AddActor_inBlock(mFI_MoveActorListDma(nbx, nbz), nbx, nbz);
+                }
+            }
+        }
+    }
+}
+
+extern void aBC_actor_ct(ACTOR* actorx, GAME* game) {
+    /* Deluxe constructor addition - placeholder */
+}
+#endif /* VERSION >= VER_DELUXE */

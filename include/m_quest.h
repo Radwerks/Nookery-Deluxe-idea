@@ -83,6 +83,9 @@ enum {
     mQst_CONTEST_KIND_FISH,    /* get fish for villager */
     mQst_CONTEST_KIND_INSECT,  /* get insect for villager */
     mQst_CONTEST_KIND_LETTER,  /* send letter to villager */
+#if VERSION >= VER_DELUXE
+    mQst_CONTEST_KIND_SICK,    /* Deluxe: bring medicine to sick villager */
+#endif
 
     mQst_CONTEST_KIND_NUM
 };

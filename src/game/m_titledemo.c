@@ -219,6 +219,65 @@ static void set_player_demo_keydata_hold(float delta_time) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: set player demo keydata with hold time scaling (380B) */
+static void set_player_demo_keydata_hold(f32 hold_time) {
+    u16 keydata0;
+    u16 keydata1;
+    s8 k0_sx;
+    s8 k0_sy;
+    s8 k1_sx;
+    s8 k1_sy;
+    f32 stick_x;
+    f32 stick_y;
+    u8 tmp_a;
+    int btn_a;
+    int btn_b;
+    int f0;
+    int f1;
+    int frame = S_tdemo_frame;
+
+    f0 = frame / 2;
+    f1 = f0 + (frame % 2);
+
+    if (f0 != f1 && f1 < 1800) {
+        keydata0 = get_tdemo_keydata(f0);
+        keydata1 = get_tdemo_keydata(f1);
+
+        k0_sx = (s16)(keydata0 & 0xFE00) / 512;
+        k0_sy = (s16)((keydata0 & 0x00FE) << 8) / 512;
+        k1_sx = (s16)(keydata1 & 0xFE00) / 512;
+        k1_sy = (s16)((keydata1 & 0x00FE) << 8) / 512;
+
+        stick_x = ((f32)(int)k0_sx + (f32)(int)k1_sx) / 2.0f;
+        stick_y = ((f32)(int)k0_sy + (f32)(int)k1_sy) / 2.0f;
+
+        tmp_a = keydata0 & 1;
+        btn_a = tmp_a;
+        btn_b = (u8)(keydata0 >> 8) & 1;
+    } else {
+        keydata0 = get_tdemo_keydata(f0);
+        k0_sx = ((s16)(keydata0 & 0xFE00)) / 512;
+        k0_sy = ((s16)((keydata0 & 0x00FE) << 8)) / 512;
+
+        stick_x = (f32)(int)k0_sx;
+        stick_y = (f32)(int)k0_sy;
+
+        tmp_a = keydata0 & 1;
+        btn_a = tmp_a;
+        btn_b = (u8)(keydata0 >> 8) & 1;
+    }
+
+    /* Scale stick values by hold time factor */
+    stick_x *= hold_time;
+    stick_y *= hold_time;
+
+    mPlib_SetData1_controller_data_for_title_demo(btn_a, btn_b, (f32)stick_x, (f32)stick_y);
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void mTD_game_end_init(GAME_PLAY* play) {
     play->fb_fade_type = FADE_TYPE_SELECT_END;
     play->fb_wipe_type = WIPE_TYPE_FADE_BLACK;

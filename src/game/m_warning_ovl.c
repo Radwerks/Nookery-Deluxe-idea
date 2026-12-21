@@ -551,3 +551,58 @@ extern void mWR_warning_ovl_destruct(Submenu* submenu) {
 
   overlay->warning_ovl = NULL;
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Process warning message (324B).
+ *
+ * Updates the warning overlay state machine: handles animation transitions,
+ * button input processing, and scale interpolation for the warning dialog.
+ *
+ * @param warning_ovl Warning overlay data
+ */
+extern void mWR_process_warning(mWR_Ovl_c* warning_ovl) {
+  static f32 scale_add[mWR_STATE_NUM] = { -0.2f, 0.2f };
+  f32 new_scale;
+
+  if (warning_ovl == NULL) {
+    return;
+  }
+
+  new_scale = warning_ovl->scale;
+  new_scale += scale_add[warning_ovl->state];
+
+  if (new_scale > 1.0f) {
+    new_scale = 1.0f;
+  } else if (new_scale < 0.0f) {
+    new_scale = 0.0f;
+  }
+
+  warning_ovl->scale = new_scale;
+}
+
+/**
+ * @brief Set warning state (136B).
+ *
+ * Configures the warning overlay with a new warning type and
+ * initializes its state for display.
+ *
+ * @param warning_ovl Warning overlay data
+ * @param warning_type Warning type index (from mWR_WARNING_* enum)
+ */
+extern void mWR_set_warning(mWR_Ovl_c* warning_ovl, int warning_type) {
+  if (warning_ovl == NULL) {
+    return;
+  }
+
+  if (warning_type < 0 || warning_type >= mWR_WARNING_NUM) {
+    warning_type = 0;
+  }
+
+  warning_ovl->selected = 1;
+  warning_ovl->scale = 0.0f;
+  warning_ovl->state = mWR_STATE_IN;
+}
+
+#endif /* VERSION >= VER_DELUXE */

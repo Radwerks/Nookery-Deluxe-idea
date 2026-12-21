@@ -1,8 +1,12 @@
 static int sChk_CheckSaveData_komatu() {
     int i;
     int j;
-
-    for (i = 0; i < PLAYER_NUM; i++) {
+#if VERSION >= VER_DELUXE
+            /* Deluxe: bits 0-5 are valid (AXE, NET, ROD, SHOVEL, WATERING_CAN, SLINGSHOT) */
+            for (j = 6; j < 8; j++) {
+#else
+            for (j = 4; j < 8; j++) {
+#endif
         Private_c* priv = Save_Get(private_data) + i;
 
         {

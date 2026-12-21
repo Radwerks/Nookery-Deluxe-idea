@@ -62,6 +62,16 @@ static void Player_actor_setup_main_Pickup(ACTOR* actorx, GAME* game) {
                 mFI_SetFG_common(EMPTY_NO, *target_pos_p, TRUE);
             }
             putaway_money = TRUE;
+#if VERSION >= VER_DELUXE
+        } else if ((u16)item >= ITM_FOOD_START && (u16)item <= DLX_FOOD_RANGE_END &&
+                   mNT_TryStackFood(item, Now_Private->inventory.pockets, mPr_POCKETS_SLOT_COUNT)) {
+            /* Deluxe: fruit stacked into existing basket */
+            if (target_pos_p != NULL) {
+                mFI_SetFG_common(EMPTY_NO, *target_pos_p, TRUE);
+            }
+            /* never entered a pocket slot either, so skip the pockets-full exchange (no duplication) */
+            putaway_money = TRUE;
+#endif
         } else {
             Player_actor_putin_item(slot_idx, item, target_pos_p);
         }

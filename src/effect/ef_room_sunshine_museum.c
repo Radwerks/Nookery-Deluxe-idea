@@ -168,3 +168,28 @@ static void Ef_Room_Sunshine_MuseumR_actor_draw(ACTOR* actorx, GAME* game) {
         CLOSE_DISP(game->graph);
     }
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Common draw routine for museum sunshine effects.
+ *
+ * Shared draw implementation used by both left and right museum sunshine
+ * actors. Checks window light alpha and scale before drawing.
+ *
+ * @param actorx Pointer to the actor.
+ * @param game Pointer to the game state.
+ */
+static void Ef_Room_Sunshine_Museum_actor_draw_common(ACTOR* actorx, GAME* game) {
+    if (!(mKK_windowlight_alpha_get() < 0.0001f) && (actorx->scale.x != 0.0f)) {
+        OPEN_DISP(game->graph);
+
+        setup_mode_Ef_Room_Sunshine_Museum(actorx, game);
+        gSPDisplayList(NEXT_POLY_XLU_DISP, obj_museum1_shine_model);
+        gSPDisplayList(NEXT_POLY_XLU_DISP, obj_museum1_shine_modelT);
+
+        CLOSE_DISP(game->graph);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

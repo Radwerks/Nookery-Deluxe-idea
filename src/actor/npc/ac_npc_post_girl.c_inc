@@ -603,6 +603,130 @@ int aPG_talk_end_chk(ACTOR *actorx, GAME *game) {
     return res;
 }
 
+#if VERSION >= VER_DELUXE
+
+static int aPG_count_receive_mail_sum(void) {
+    int count = 0;
+    int i;
+
+    for (i = 0; i < mPr_INVENTORY_MAIL_COUNT; i++) {
+        Mail_c* mail = &Now_Private->mail[i];
+
+        if (mMl_check_not_used_mail(mail) == FALSE) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+static int aPG_decide_reaction_after_receive_mail_sub(int idx) {
+    int res = 0;
+    Mail_c* mail = &Now_Private->mail[idx];
+
+    if (mMl_check_not_used_mail(mail) == FALSE) {
+        int dest = aPG_check_destination(mail);
+
+        if (dest == 0) {
+            res = 1;
+        } else {
+            res = 2;
+        }
+    }
+
+    return res;
+}
+
+static int aPG_decide_reaction_after_receive_mail(NPC_POSTGIRL_ACTOR* postgirl) {
+    int result = 0;
+    int i;
+
+    for (i = 0; i < mPr_INVENTORY_MAIL_COUNT; i++) {
+        int reaction = aPG_decide_reaction_after_receive_mail_sub(i);
+
+        if (reaction == 1) {
+            result = 1;
+            break;
+        } else if (reaction == 2) {
+            result = 2;
+        }
+    }
+
+    return result;
+}
+
+static void aPG_set_music_str(NPC_POSTGIRL_ACTOR* postgirl) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+    u8 str[mBGM_MUSIC_NAME_LEN];
+
+    mBGM_GetCurrentMusicName(str);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, str, mBGM_MUSIC_NAME_LEN);
+}
+
+static void aPG_ordinance_mode(NPC_POSTGIRL_ACTOR* postgirl, GAME_PLAY* play) {
+    if (mMsg_Check_MainNormalContinue(mMsg_Get_base_window_p()) == TRUE) {
+        int choice = mChoice_Get_ChoseNum(mChoice_Get_base_window_p());
+
+        switch (choice) {
+            case mChoice_CHOICE0:
+                postgirl->setup_action(postgirl, play, aPG_ACTION_ASK_FOR_BUSINESS);
+                break;
+            case mChoice_CHOICE1:
+                postgirl->setup_action(postgirl, play, aPG_ACTION_NONE);
+                break;
+        }
+    }
+}
+
+static void aPG_ordinance_change(NPC_POSTGIRL_ACTOR* postgirl, GAME_PLAY* play) {
+    if (play->submenu.open_flag == FALSE) {
+        aPG_Set_continue_msg_num(postgirl, 0x8F1);
+        postgirl->setup_action(postgirl, play, aPG_ACTION_REPAY_AFTER);
+    }
+}
+
+static void aPG_ordinance_remove(NPC_POSTGIRL_ACTOR* postgirl, GAME_PLAY* play) {
+    if (mMsg_Check_MainNormalContinue(mMsg_Get_base_window_p()) == TRUE) {
+        int choice = mChoice_Get_ChoseNum(mChoice_Get_base_window_p());
+
+        switch (choice) {
+            case mChoice_CHOICE0:
+                mOR_SetTimeShift(mOR_TIME_SHIFT_NONE);
+                mOR_SetBellBoom(FALSE);
+                mOR_SetBeautiful(FALSE);
+                aPG_Set_continue_msg_num(postgirl, 0x8F3);
+                break;
+            default:
+                break;
+        }
+
+        postgirl->setup_action(postgirl, play, aPG_ACTION_REPAY_AFTER);
+    }
+}
+
+static void aPG_start_bell_handover(NPC_POSTGIRL_ACTOR* postgirl, GAME_PLAY* play) {
+    if (CLIP(handOverItem_clip)->request_mode == aHOI_REQUEST_TRANS_WAIT) {
+        mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 0x1, 0x8);
+        postgirl->setup_action(postgirl, play, aPG_ACTION_RECEIVE_DEMO_END_WAIT);
+    }
+}
+
+static void aPG_end_bell_handover(NPC_POSTGIRL_ACTOR* postgirl, GAME_PLAY* play) {
+    if (CLIP(handOverItem_clip)->master_actor == NULL) {
+        postgirl->setup_action(postgirl, play, aPG_ACTION_REPAY_AFTER);
+    }
+}
+
+static void aPG_ms_present_start_wait(NPC_POSTGIRL_ACTOR* postgirl, GAME_PLAY* play) {
+    int value = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 0x1);
+
+    if (value == 0x2) {
+        postgirl->setup_action(postgirl, play, aPG_ACTION_RECEIVE_DEMO_START_WAIT);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 void aPG_actor_move(ACTOR *actor, GAME *game) {
     CLIP(npc_clip)->move_proc(actor, game);
 }

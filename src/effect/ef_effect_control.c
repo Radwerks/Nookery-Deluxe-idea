@@ -133,6 +133,18 @@ static eEC_PROFILE_c* profile_tbl[] = {
     &iam_ef_make_hem,
     &iam_ef_make_hem_kira,
     &iam_ef_make_hem_light,
+
+#if VERSION >= VER_DELUXE
+    /* Deluxe additions */
+    &iam_ef_resetbreak,
+    &iam_ef_resetbreak_dust,
+    &iam_ef_resetbreak_parts,
+    &iam_ef_resetbreak_piece,
+    &iam_ef_screen,
+    &iam_ef_water_drop,
+    &iam_ef_nomi,
+#endif /* VERSION >= VER_DELUXE */
+
 };
 
 static u8 eEC_effect_feature[] = {
@@ -144,6 +156,12 @@ static u8 eEC_effect_feature[] = {
     FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
     FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE,
     FALSE, FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE, TRUE,  FALSE, TRUE,  TRUE,  TRUE,  FALSE, TRUE,
+
+#if VERSION >= VER_DELUXE
+    /* Deluxe additions: resetbreak, resetbreak_dust, resetbreak_parts, resetbreak_piece, screen, water_drop, nomi */
+    FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif /* VERSION >= VER_DELUXE */
+
 };
 
 static void eEC_actor_ct(ACTOR* actorx, GAME* game);

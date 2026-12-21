@@ -355,6 +355,9 @@ static int aQMgr_actor_check_fin_fish(mQst_base_c* quest_info, Animal_c* animal)
 static void aQMgr_actor_contest_insect_clear(QUEST_MANAGER_ACTOR* manager, aQMgr_regist_c* regist);
 static int aQMgr_actor_check_fin_insect(mQst_base_c* quest_info, Animal_c* animal);
 static int aQMgr_actor_check_fin_contest_letter(mQst_base_c* quest_info, Animal_c* animal);
+#if VERSION >= VER_DELUXE
+static int aQMgr_actor_check_fin_contest_sick(mQst_base_c* quest_info, Animal_c* animal);
+#endif
 
 static void aQMgr_save_contest_flower(aQMgr_regist_c* regist);
 static void aQMgr_save_contest(aQMgr_regist_c* regist);
@@ -384,7 +387,10 @@ static aQMgr_CHECK_LIMIT_PROC l_contest_proc[mQst_CONTEST_KIND_NUM] = {
     &aQMgr_actor_contest_flower_clear,
     &aQMgr_actor_contest_check_limit,
     &aQMgr_actor_contest_insect_clear,
+    &aQMgr_actor_contest_check_limit,
+#if VERSION >= VER_DELUXE
     &aQMgr_actor_contest_check_limit
+#endif
 };
 
 static aQMgr_CHECK_FINISH_PROC l_contest_check[mQst_CONTEST_KIND_NUM] = {
@@ -394,7 +400,10 @@ static aQMgr_CHECK_FINISH_PROC l_contest_check[mQst_CONTEST_KIND_NUM] = {
     &aQMgr_actor_check_fin_flower,
     &aQMgr_actor_check_fin_fish,
     &aQMgr_actor_check_fin_insect,
-    &aQMgr_actor_check_fin_contest_letter
+    &aQMgr_actor_check_fin_contest_letter,
+#if VERSION >= VER_DELUXE
+    &aQMgr_actor_check_fin_contest_sick
+#endif
 };
 
 static int l_proc_max[mQst_QUEST_TYPE_NUM] = { mQst_DELIVERY_KIND_NUM, mQst_ERRAND_NUM, mQst_CONTEST_KIND_NUM };
@@ -907,6 +916,20 @@ static int aQMgr_actor_decide_quest_message_no(aQMgr_target_c* target, int msg_t
     aQMgr_set_data_c* set_data_p = target->set_data_p;
 
     return set_data_p->msg_start[msg_type];
+}
+
+/* Deluxe: combined quest message resolution + looks-based randomization */
+static int aQMgr_talk_common_get_common_msg(QUEST_MANAGER_ACTOR* manager, int msg_kind) {
+    int base_msg;
+
+    base_msg = aQMgr_actor_decide_quest_message_no(&manager->target, msg_kind);
+
+    if (base_msg != 15 && base_msg != 0) {
+        int looks = mNpc_GetNpcLooks(*manager->client);
+        return aQMgr_actor_get_my_msg(base_msg, looks);
+    }
+
+    return base_msg;
 }
 
 static int aQMgr_talk_common_set_msg_no(QUEST_MANAGER_ACTOR* manager) {
@@ -1493,6 +1516,61 @@ static void aQMgr_actor_save(ACTOR* actorx, GAME* game) {
 
         regist++;
     }
+}
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: clear sick villager contest if animal is no longer sick or time limit is over */
+static void aQMgr_actor_contest_sick_clear(void) {
+    int npc_idx = mQst_GetOccuredContestIdx(mQst_CONTEST_KIND_SICK);
+
+    if (npc_idx != -1) {
+        int sick_idx = mNpc_GetSickAnimalIdx();
+
+        if (sick_idx == -1 || mQst_CheckLimitOver(&Save_Get(animals[npc_idx]).contest_quest.base) == TRUE) {
+            mQst_ClearContest(&Save_Get(animals[npc_idx]).contest_quest);
+        }
+    }
+}
+#endif /* VERSION >= VER_DELUXE */
+
+/* Deluxe: get the looks-type name string for an animal */
+static void aQMgr_actor_looks2name(u8* dst, int looks) {
+    mNpc_GetLooks2Name_idx(dst, looks);
+}
+
+/* Deluxe: get the race name string for an animal */
+static void aQMgr_actor_race2name(u8* dst, u8 race) {
+    mNpc_GetRace2Name_idx(dst, race);
+}
+
+/* Deluxe: search registered quests for one matching the given animal */
+static int aQMgr_search_quest_for_animal(QUEST_MANAGER_ACTOR* manager, Animal_c* animal) {
+    aQMgr_regist_c* regist = manager->regist;
+    int i;
+
+    for (i = 0; i < aQMgr_REGIST_NUM; i++) {
+        if (regist->quest_info != NULL && regist->animal_idx != -1) {
+            Animal_c* quest_animal = &Save_Get(animals[regist->animal_idx]);
+
+            if (mNpc_CheckCmpAnimalPersonalID(&quest_animal->id, &animal->id) == TRUE) {
+                return i;
+            }
+        }
+
+        regist++;
+    }
+
+    return -1;
+}
+
+/* Deluxe: add animal relation (stub, always returns 0) */
+extern int aQMgr_actor_add_relation(NPC_ACTOR* actor, int relation) {
+    return 0;
+}
+
+/* Deluxe: start aitekara (talk from other side) conversation */
+static void aQMgr_talk_start_aitekara(QUEST_MANAGER_ACTOR* actor) {
+    aQMgr_talk_start_kamakura_common(actor, 0xC);
 }
 
 ACTOR_PROFILE Quest_Manager_Profile = {

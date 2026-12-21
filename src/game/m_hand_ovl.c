@@ -1269,6 +1269,18 @@ extern void mHD_hand_ovl_construct(Submenu* submenu) {
                 item = ITM_GOLDEN_ROD;
                 item_cond = mPr_ITEM_COND_PRESENT;
                 break;
+
+#if VERSION >= VER_DELUXE
+            case ITM_GOLDEN_WATERING_CAN_PRESENT:
+                item = ITM_GOLDEN_WATERING_CAN;
+                item_cond = mPr_ITEM_COND_PRESENT;
+                break;
+            case ITM_GOLDEN_SLINGSHOT_PRESENT:
+                item = ITM_GOLDEN_SLINGSHOT;
+                item_cond = mPr_ITEM_COND_PRESENT;
+                break;
+#endif
+
             default:
                 item = (mActor_name_t)menu_info->data1;
                 item_cond = hand_ovl->info.item_cond;
@@ -1297,3 +1309,133 @@ extern void mHD_hand_ovl_destruct(Submenu* submenu) {
     mHD_nop_hand_func(submenu);
     submenu->overlay->hand_ovl = NULL;
 }
+
+#if VERSION >= VER_DELUXE
+
+#define ITEM_IS_MONEY(n) ((n) >= ITM_MONEY_START && (n) <= ITM_MONEY_END)
+#define ITEM_IS_FOOD(n) (ITEM_IS_ITEM1(n) && ITEM_NAME_GET_CAT(n) == ITEM1_CAT_FRUIT)
+
+/**
+ * @brief Prepare to drop money (352B).
+ *
+ * Handles the logic for dropping money (Bells) from the hand cursor.
+ * Manages stacking of bell bags and handles wallet overflow.
+ *
+ * @param submenu Submenu pointer
+ * @param hand_ovl Hand overlay data
+ * @param item Pointer to target inventory slot item
+ * @param idx Inventory slot index
+ * @param table Table type for the drop target
+ */
+static void mHD_prepare_drop_money(Submenu* submenu, mHD_Ovl_c* hand_ovl, mActor_name_t* item, int idx, int table) {
+    mActor_name_t held_item = hand_ovl->info.item;
+    u32 cond = hand_ovl->info.item_cond;
+
+    if (ITEM_IS_MONEY(held_item) && cond == mPr_ITEM_COND_NORMAL) {
+        u32 held_amount = mPr_GetAmountForMoneyItem(held_item);
+        u32 wallet = Now_Private->inventory.wallet;
+
+        if (*item == EMPTY_NO) {
+            /* Drop money into empty slot */
+            Now_Private->inventory.pockets[idx] = held_item;
+            mPr_SET_ITEM_COND(Now_Private->inventory.item_conditions, idx, mPr_ITEM_COND_NORMAL);
+            hand_ovl->info.item = EMPTY_NO;
+            hand_ovl->info.item_cond = mPr_ITEM_COND_NORMAL;
+            hand_ovl->info.next_act = mHD_ACTION_SASU;
+            hand_ovl->info.move_flag = mHD_MOVE_NORMAL;
+        } else if (ITEM_IS_MONEY(*item)) {
+            /* Stack money */
+            u32 target_amount = mPr_GetAmountForMoneyItem(*item);
+            u32 total = held_amount + target_amount;
+            mActor_name_t combined = mPr_GetMoneyItemForAmount(total);
+
+            /* PC port: only combine when one bag can hold the exact total.
+             * Otherwise leave both bags as they are so no bells are lost. */
+            if (held_amount != 0 && target_amount != 0 && combined != EMPTY_NO) {
+                *item = combined;
+                hand_ovl->info.item = EMPTY_NO;
+                hand_ovl->info.item_cond = mPr_ITEM_COND_NORMAL;
+                hand_ovl->info.next_act = mHD_ACTION_SASU;
+                hand_ovl->info.move_flag = mHD_MOVE_NORMAL;
+            }
+        }
+    }
+}
+
+/**
+ * @brief Prepare to drop food (192B).
+ *
+ * Handles the logic for dropping food items from the hand cursor.
+ * Food items cannot be stacked and replace the target slot directly.
+ *
+ * @param submenu Submenu pointer
+ * @param hand_ovl Hand overlay data
+ * @param item Pointer to target inventory slot item
+ * @param idx Inventory slot index
+ * @param table Table type for the drop target
+ */
+static void mHD_prepare_drop_food(Submenu* submenu, mHD_Ovl_c* hand_ovl, mActor_name_t* item, int idx, int table) {
+    mActor_name_t held_item = hand_ovl->info.item;
+
+    if (ITEM_IS_FOOD(held_item)) {
+        if (*item == EMPTY_NO) {
+            Now_Private->inventory.pockets[idx] = held_item;
+            mPr_SET_ITEM_COND(Now_Private->inventory.item_conditions, idx, hand_ovl->info.item_cond);
+            hand_ovl->info.item = EMPTY_NO;
+            hand_ovl->info.item_cond = mPr_ITEM_COND_NORMAL;
+            hand_ovl->info.next_act = mHD_ACTION_SASU;
+            hand_ovl->info.move_flag = mHD_MOVE_NORMAL;
+        } else {
+            /* Swap items */
+            mActor_name_t tmp = *item;
+            u32 tmp_cond = mPr_GET_ITEM_COND(Now_Private->inventory.item_conditions, idx);
+
+            *item = held_item;
+            mPr_SET_ITEM_COND(Now_Private->inventory.item_conditions, idx, hand_ovl->info.item_cond);
+            hand_ovl->info.item = tmp;
+            hand_ovl->info.item_cond = tmp_cond;
+            hand_ovl->info.next_act = mHD_ACTION_CLOSE;
+        }
+
+        sAdo_SysTrgStart(NA_SE_41C);
+    }
+}
+
+/**
+ * @brief End proc for item type 28 (264B).
+ *
+ * Handles the open-end procedure for item type 28 (cracker/party popper).
+ * Performs the item swap or placement logic specific to this item category.
+ *
+ * @param submenu Submenu pointer
+ * @param idx Item slot index
+ * @param table Table type
+ */
+static void mHD_open_end_proc_item_type28(Submenu* submenu, int idx, int table) {
+    mHD_Ovl_c* hand_ovl = submenu->overlay->hand_ovl;
+    mTG_tag_c* tag = &submenu->overlay->tag_ovl->tags[0];
+    mActor_name_t* slot_p;
+
+    if (table == mTG_TABLE_ITEM) {
+        slot_p = &Now_Private->inventory.pockets[idx];
+
+        mQst_CheckPutItem(hand_ovl->info.item, idx);
+        mHD_drop_item2(submenu, tag, slot_p, idx);
+    } else if (table == mTG_TABLE_MAIL) {
+        slot_p = &Now_Private->mail[idx].present;
+
+        mHD_drop_item(submenu, tag, slot_p, &Now_Private->mail[idx]);
+    } else if (table == mTG_TABLE_PLAYER) {
+        mActor_name_t item = hand_ovl->info.item;
+
+        if (ITEM_IS_CLOTH(item) || item == RSV_CLOTH) {
+            mHD_drop_item(submenu, tag, &Now_Private->cloth.item, NULL);
+        } else {
+            mHD_drop_item(submenu, tag, &Now_Private->equipment, NULL);
+        }
+    }
+
+    submenu->overlay->tag_ovl->init_tag_data_item_win_proc(submenu);
+}
+
+#endif /* VERSION >= VER_DELUXE */

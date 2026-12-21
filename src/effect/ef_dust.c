@@ -219,3 +219,42 @@ static void eDT_dw(eEC_Effect_c* effect, GAME* game) {
 
     CLOSE_DISP(game->graph);
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Get interpolated draw data for the dust effect.
+ *
+ * Computes interpolated texture indices, alpha, prim factor, and scale
+ * for sub-frame rendering of the dust effect.
+ *
+ * @param effect Pointer to the effect.
+ * @param tex0_out Output texture index 0.
+ * @param tex1_out Output texture index 1.
+ * @param alpha_out Output alpha value.
+ * @param prim_f_out Output prim factor.
+ * @param scale_out Output scale value.
+ * @param frac Sub-frame interpolation fraction (0.0 to 1.0).
+ */
+static void eDT_get_draw_data_interp(eEC_Effect_c* effect, int* tex0_out, int* tex1_out, u8* alpha_out,
+                                      u8* prim_f_out, f32* scale_out, f32 frac) {
+    s16 counter = (18 - effect->timer) >> 1;
+    s16 next_counter;
+
+    counter = CLAMP(counter, 0, 9);
+    next_counter = CLAMP(counter + 1, 0, 9);
+
+    *tex0_out = eDT_2tile_texture_idx[counter].tex0;
+    *tex1_out = eDT_2tile_texture_idx[counter].tex1;
+
+    /* Interpolate alpha between current and next frame */
+    *alpha_out = (u8)(eDT_AlphaPtn[counter] + (int)((f32)(eDT_AlphaPtn[next_counter] - eDT_AlphaPtn[counter]) * frac));
+
+    /* Interpolate prim factor */
+    *prim_f_out = (u8)(eDT_prim_f[counter] + (int)((f32)(eDT_prim_f[next_counter] - eDT_prim_f[counter]) * frac));
+
+    /* Interpolate scale */
+    *scale_out = effect->scale.x + (effect->scale.x - effect->scale.x) * frac;
+}
+
+#endif /* VERSION >= VER_DELUXE */

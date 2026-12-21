@@ -100,6 +100,16 @@ extern int mMmd_CountDisplayedFossil();
 extern int mMmd_CountDisplayedArt();
 extern int mMmd_CountDisplayedInsect();
 extern int mMmd_CountDisplayedFish();
+extern int mMmd_ClassifyFossil(mActor_name_t item);
+extern int mMmd_ClassifyArt(mActor_name_t item);
+extern int mMmd_ClassifyFish(mActor_name_t item);
+extern mActor_name_t mMmd_ArtIdx2Item(int art_idx);
+extern int mMmd_GetDonationType(mActor_name_t item);
+extern int mMmd_ClassifyMuseumDonationFtr(const mActor_name_t* items, int count, mActor_name_t item);
+
+#if VERSION >= VER_DELUXE
+extern mActor_name_t mMmd_IdentifyFossil(mActor_name_t item);
+#endif /* VERSION >= VER_DELUXE */
 
 #ifdef __cplusplus
 }

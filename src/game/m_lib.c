@@ -818,7 +818,16 @@ extern void Game_play_Projection_Trans(GAME_PLAY* const play, xyz_t* world_pos, 
     w = play->projection_matrix.ww +
         ((play->projection_matrix.wx * world_pos->x) + (play->projection_matrix.wy * world_pos->y) +
          (play->projection_matrix.wz * world_pos->z));
+#if VERSION >= VER_DELUXE
+    /* In widescreen mode the projection matrix maps to a wider logical screen.
+     * The NDC x range [-1,1] spans EFFECTIVE_SCREEN_WIDTH_F pixels. */
+    {
+        f32 eff_w = EFFECTIVE_SCREEN_WIDTH_F;
+        screen_pos->x = (eff_w / 2.0f) + ((screen_pos->x / w) * (eff_w / 2.0f));
+    }
+#else
     screen_pos->x = (SCREEN_WIDTH_F / 2.0f) + ((screen_pos->x / w) * (SCREEN_WIDTH_F / 2.0f));
+#endif
     screen_pos->y = (SCREEN_HEIGHT_F / 2.0f) - ((screen_pos->y / w) * (SCREEN_HEIGHT_F / 2.0f));
 }
 
@@ -848,3 +857,135 @@ extern f32 get_percent(const int max, const int min, const int x) {
     }
     return percent;
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Linearly interpolate between two float values.
+ *
+ * @param from Start value.
+ * @param to End value.
+ * @param t Interpolation factor (0.0 = from, 1.0 = to).
+ * @return Interpolated value.
+ */
+extern f32 inter_float_f(f32 from, f32 to, f32 t) {
+    return from + (to - from) * t;
+}
+
+/**
+ * @brief Add a scaled vector: result = a + b * scale.
+ *
+ * @param result Pointer to the output xyz_t structure.
+ * @param a Pointer to the base xyz_t structure.
+ * @param b Pointer to the xyz_t structure to scale and add.
+ * @param scale Scalar multiplier for b.
+ */
+extern void xyz_t_add_scaled(xyz_t* result, const xyz_t* a, const xyz_t* b, f32 scale) {
+    result->x = a->x + b->x * scale;
+    result->y = a->y + b->y * scale;
+    result->z = a->z + b->z * scale;
+}
+
+/**
+ * @brief Subtract a scaled vector: result = a - b * scale.
+ *
+ * @param result Pointer to the output xyz_t structure.
+ * @param a Pointer to the base xyz_t structure.
+ * @param b Pointer to the xyz_t structure to scale and subtract.
+ * @param scale Scalar multiplier for b.
+ */
+extern void xyz_t_sub_scaled(xyz_t* result, const xyz_t* a, const xyz_t* b, f32 scale) {
+    result->x = a->x - b->x * scale;
+    result->y = a->y - b->y * scale;
+    result->z = a->z - b->z * scale;
+}
+
+/**
+ * @brief Rotate an xyz_t vector around the Y axis by a given s16 angle.
+ *
+ * @param result Pointer to the output xyz_t structure.
+ * @param v Pointer to the input xyz_t vector.
+ * @param angle Rotation angle in s16 format.
+ */
+extern void xyz_t_rotateY(xyz_t* result, const xyz_t* v, s16 angle) {
+    f32 sinA = sin_s(angle);
+    f32 cosA = cos_s(angle);
+
+    result->x = v->x * cosA + v->z * sinA;
+    result->y = v->y;
+    result->z = -v->x * sinA + v->z * cosA;
+}
+
+/**
+ * @brief Compute the binomial coefficient (n choose k).
+ *
+ * @param n Total number of items.
+ * @param k Number of items to choose.
+ * @return Binomial coefficient C(n, k).
+ */
+extern int binomial_coefficient(int n, int k) {
+    int result = 1;
+    int i;
+
+    if (k > n - k) {
+        k = n - k;
+    }
+
+    for (i = 0; i < k; i++) {
+        result *= (n - i);
+        result /= (i + 1);
+    }
+
+    return result;
+}
+
+/**
+ * @brief Compute float raised to an integer power.
+ *
+ * @param base Base value.
+ * @param exp Integer exponent.
+ * @return base raised to the power of exp.
+ */
+extern f32 _powf(f32 base, int exp) {
+    f32 result = 1.0f;
+    int i;
+
+    for (i = 0; i < exp; i++) {
+        result *= base;
+    }
+
+    return result;
+}
+
+/**
+ * @brief Hermite smoothstep interpolation: 3t^2 - 2t^3.
+ *
+ * Maps input t in [0, 1] to a smooth S-curve.
+ *
+ * @param t Input value (typically clamped to [0, 1]).
+ * @return Smoothed value.
+ */
+extern f32 smooth_step(f32 t) {
+    return t * t * (3.0f - 2.0f * t);
+}
+
+/**
+ * @brief Cubic ease-in-out interpolation.
+ *
+ * Provides smooth acceleration and deceleration.
+ * For t < 0.5: 4t^3
+ * For t >= 0.5: 1 - (-2t + 2)^3 / 2
+ *
+ * @param t Input value (typically in [0, 1]).
+ * @return Eased value.
+ */
+extern f32 cubic_ease_in_out(f32 t) {
+    if (t < 0.5f) {
+        return 4.0f * t * t * t;
+    } else {
+        f32 p = -2.0f * t + 2.0f;
+        return 1.0f - (p * p * p) / 2.0f;
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

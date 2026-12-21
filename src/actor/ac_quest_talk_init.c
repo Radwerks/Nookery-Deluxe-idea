@@ -53,7 +53,20 @@ enum {
     aQMgr_TALK_STEP_FINISH_LETTER,
     aQMgr_TALK_STEP_WAIT,
     aQMgr_TALK_STEP_NO_OR_ISLAND,
-    aQMgr_TALK_STEP_FINISH
+    aQMgr_TALK_STEP_FINISH,
+#if VERSION >= VER_DELUXE
+    /* Deluxe: sick villager dialogue steps */
+    aQMgr_TALK_STEP_SICK_BEFORE_SELECT,
+    aQMgr_TALK_STEP_SICK_WAIT_BUTTON,
+    aQMgr_TALK_STEP_SICK_DISAPPEAR,
+    aQMgr_TALK_STEP_SICK_OPEN_MENU,
+    aQMgr_TALK_STEP_SICK_HAND_MEDICINE,
+    aQMgr_TALK_STEP_SICK_GET_ITEM,
+    aQMgr_TALK_STEP_SICK_AFTER_SELECT,
+    aQMgr_TALK_STEP_SICK_REWARD,
+    aQMgr_TALK_STEP_SICK_REWARD_END,
+    aQMgr_TALK_STEP_AFTER_REWARD_SELECT
+#endif
 };
 
 static mActor_name_t l_quest_item_list[] = { ITM_QST_VIDEOTAPE,   ITM_QST_ORGANIZER,    ITM_QST_POKEMON_PIKACHU,
@@ -1361,7 +1374,12 @@ static void aQMgr_talk_quest_change_normal_or_hint(QUEST_MANAGER_ACTOR* manager)
     }
 }
 
-static int l_contest_hoka_msg_no[mQst_CONTEST_KIND_NUM] = { 0x1134, 0x0E21, 0x0ED5, 0x1057, 0x1544, 0x15C2, 0x1AF3 };
+static int l_contest_hoka_msg_no[mQst_CONTEST_KIND_NUM] = {
+    0x1134, 0x0E21, 0x0ED5, 0x1057, 0x1544, 0x15C2, 0x1AF3,
+#if VERSION >= VER_DELUXE
+    0x1AF3
+#endif
+};
 
 static int aQMgr_talk_quest_get_contest_hoka_msg_no(mQst_contest_c* contest, Animal_c* animal) {
     int kind = contest->base.quest_kind;
@@ -2030,7 +2048,11 @@ static void aQMgr_actor_talk_fin_quest_reward(QUEST_MANAGER_ACTOR* manager) {
             int* reward_msg_table[mQst_CONTEST_KIND_NUM] = { l_fruit_reward_msg,   l_soccer_reward_msg,
                                                              l_snowman_reward_msg, l_flower_reward_msg,
                                                              l_fish_reward_msg,    l_insect_reward_msg,
-                                                             l_reward_msg };
+                                                             l_reward_msg,
+#if VERSION >= VER_DELUXE
+                                                             l_reward_msg
+#endif
+                                                             };
 
             if (regist->quest_info->quest_kind >= mQst_CONTEST_KIND_NUM) {
                 regist->quest_info->quest_kind = mQst_CONTEST_KIND_LETTER;
@@ -2092,7 +2114,11 @@ static void aQMgr_actor_talk_after_reward(QUEST_MANAGER_ACTOR* manager) {
             int* reward_msg_table[mQst_CONTEST_KIND_NUM] = { l_after_reward_msg,   l_soccer_reward_msg,
                                                              l_snowman_reward_msg, l_flower_reward_msg,
                                                              l_after_reward_msg,   l_after_reward_msg,
-                                                             l_after_reward_msg };
+                                                             l_after_reward_msg,
+#if VERSION >= VER_DELUXE
+                                                             l_after_reward_msg
+#endif
+                                                             };
 
             if (regist->quest_info->quest_kind >= mQst_CONTEST_KIND_NUM) {
                 regist->quest_info->quest_kind = mQst_CONTEST_KIND_LETTER;
@@ -2188,6 +2214,20 @@ static void aQMgr_actor_talk_finish_letter(QUEST_MANAGER_ACTOR* manager) {
 
 typedef void (*aQMgr_QUEST_TALK_PROC)(QUEST_MANAGER_ACTOR*);
 
+#if VERSION >= VER_DELUXE
+/* Deluxe: forward declarations for sick dialogue functions */
+static void aQMgr_actor_talk_sick_before_select(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_wait_button(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_disappear(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_open_menu(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_hand_medicine(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_get_item(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_after_select(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_reward(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_sick_reward_end(QUEST_MANAGER_ACTOR* manager);
+static void aQMgr_actor_talk_after_reward_select(QUEST_MANAGER_ACTOR* manager);
+#endif
+
 extern void aQMgr_actor_move_talk_init(QUEST_MANAGER_ACTOR* manager) {
     static aQMgr_QUEST_TALK_PROC talk_proc[] = {
         &aQMgr_actor_talk_select_talk_2,
@@ -2222,6 +2262,19 @@ extern void aQMgr_actor_move_talk_init(QUEST_MANAGER_ACTOR* manager) {
         (aQMgr_QUEST_TALK_PROC)&none_proc1,
         &aQMgr_actor_talk_no_or_island,
         &aQMgr_actor_talk_finish,
+#if VERSION >= VER_DELUXE
+        /* Deluxe: sick villager dialogue steps */
+        &aQMgr_actor_talk_sick_before_select,
+        &aQMgr_actor_talk_sick_wait_button,
+        &aQMgr_actor_talk_sick_disappear,
+        &aQMgr_actor_talk_sick_open_menu,
+        &aQMgr_actor_talk_sick_hand_medicine,
+        &aQMgr_actor_talk_sick_get_item,
+        &aQMgr_actor_talk_sick_after_select,
+        &aQMgr_actor_talk_sick_reward,
+        &aQMgr_actor_talk_sick_reward_end,
+        &aQMgr_actor_talk_after_reward_select,
+#endif
     };
 
     int step = manager->talk_step;
@@ -2236,3 +2289,335 @@ extern void aQMgr_actor_move_talk_init(QUEST_MANAGER_ACTOR* manager) {
         manager->talk_state = aQMgr_TALK_STATE_SUB;
     }
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: set cancel message for quest dialogue */
+static void aQMgr_talk_quest_set_cancel_msg(QUEST_MANAGER_ACTOR* manager) {
+    manager->msg_category = aQMgr_MSG_KIND_NONE;
+    manager->category_msg_no_start = 0x254A;
+    manager->choice.talk_action = -1;
+    (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+    mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_WAIT;
+}
+
+/* Deluxe: get sick villager message number */
+static int aQMgr_get_sick_msg(int base_msg, int looks, int kind_count) {
+    int msg_no = base_msg + looks * kind_count;
+
+    msg_no += mQst_GetRandom(kind_count);
+    return msg_no;
+}
+
+/* Deluxe: check if another villager can discuss the sick animal */
+static int aQMgr_check_sick_other_talk(animal_sick_info_c* sick, Animal_c* animal, PersonalID_c* pid) {
+    int res = FALSE;
+
+    if (sick != NULL && animal != NULL && pid != NULL) {
+        int sick_idx = mNpc_GetSickAnimalIdx_com(sick);
+
+        if (sick_idx != -1) {
+            Animal_c* sick_animal = &Save_Get(animals[sick_idx]);
+
+            if (mNpc_CheckCmpAnimalPersonalID(&sick_animal->id, &animal->id) == FALSE) {
+                if (mNpc_CheckSickPersonalID(sick, pid) == FALSE) {
+                    res = TRUE;
+                }
+            }
+        }
+    }
+
+    return res;
+}
+
+/* Deluxe: check if the NPC's quest exactly matches given type/kind and is in progress */
+static int aQMgr_actor_check_own_quest_just(QUEST_MANAGER_ACTOR* manager, int quest_type, int quest_kind, int progress) {
+    NPC_ACTOR* client = (NPC_ACTOR*)*manager->client;
+    Animal_c* animal = client->npc_info.animal;
+    aQMgr_regist_c* regist = manager->regist;
+    int res = -1;
+
+    if (animal != NULL) {
+        int i;
+
+        for (i = 0; i < aQMgr_REGIST_NUM; i++, regist++) {
+            if (regist->quest_info != NULL &&
+                regist->quest_info->quest_type == quest_type &&
+                regist->quest_info->quest_kind == quest_kind &&
+                regist->quest_info->progress == progress &&
+                mNpc_CheckCmpAnimalPersonalID(&animal->id, &regist->from_id) == TRUE) {
+                res = i;
+                break;
+            }
+        }
+    }
+
+    return res;
+}
+
+/* Deluxe: handle choice selection after receiving a reward */
+static void aQMgr_actor_talk_after_reward_select(QUEST_MANAGER_ACTOR* manager) {
+    if (manager->choice.talk_action == 0) {
+        manager->talk_step = aQMgr_TALK_STEP_AFTER_REWARD;
+        manager->msg_category = aQMgr_MSG_KIND_AFTER_REWARD;
+        manager->choice.talk_action = -1;
+        (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+        mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+    } else {
+        aQMgr_talk_quest_change_normal_or_hint(manager);
+    }
+
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_WAIT;
+}
+
+/* Deluxe: sick villager initial dialogue before player makes a choice */
+static void aQMgr_actor_talk_sick_before_select(QUEST_MANAGER_ACTOR* manager) {
+    NPC_ACTOR* client = (NPC_ACTOR*)*manager->client;
+    Animal_c* animal = client->npc_info.animal;
+    int looks = mNpc_LOOKS_BOY;
+
+    if (animal != NULL) {
+        looks = animal->id.looks;
+    }
+
+    if (manager->choice.talk_action == 0) {
+        /* Player agreed to help */
+        mMsg_Set_LockContinue(mMsg_Get_base_window_p());
+        mMsg_request_main_disappear_wait_type2(mMsg_Get_base_window_p());
+        manager->sub_talk_state = aQMgr_TALK_SUB_STATE_MSG_DISAPPEAR_WAIT;
+        manager->talk_step = aQMgr_TALK_STEP_SICK_OPEN_MENU;
+        manager->choice.talk_action = -1;
+        manager->msg_category = aQMgr_MSG_KIND_NONE;
+        manager->category_msg_no_start = aQMgr_get_sick_msg(0x2580, looks, 3);
+        (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+        mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+        mMsg_Set_ForceNext(mMsg_Get_base_window_p());
+    } else if (manager->choice.talk_action == 2) {
+        /* Player declined */
+        aQMgr_talk_quest_set_cancel_msg(manager);
+    } else {
+        manager->msg_category = aQMgr_MSG_KIND_NONE;
+        manager->category_msg_no_start = aQMgr_get_sick_msg(0x2562, looks, 3);
+        manager->choice.talk_action = -1;
+        (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+        mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+        manager->sub_talk_state = aQMgr_TALK_SUB_STATE_WAIT;
+    }
+}
+
+/* Deluxe: wait for button press during sick dialogue */
+static void aQMgr_actor_talk_sick_wait_button(QUEST_MANAGER_ACTOR* manager) {
+    manager->talk_step = aQMgr_TALK_STEP_SICK_OPEN_MENU;
+    mMsg_request_main_disappear_wait_type2(mMsg_Get_base_window_p());
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_MSG_DISAPPEAR_WAIT;
+    mMsg_Set_LockContinue(mMsg_Get_base_window_p());
+    (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+    mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+    mMsg_Set_ForceNext(mMsg_Get_base_window_p());
+}
+
+/* Deluxe: set sick talk disappear sequence */
+static void aQMgr_actor_talk_sick_disappear(QUEST_MANAGER_ACTOR* manager) {
+    mMsg_Window_c* msg_win;
+
+    manager->talk_step = aQMgr_TALK_STEP_SICK_WAIT_BUTTON;
+    msg_win = mMsg_Get_base_window_p();
+    mMsg_request_main_disappear_wait_type2(msg_win);
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_MSG_DISAPPEAR_WAIT;
+    msg_win = mMsg_Get_base_window_p();
+    mMsg_Set_ForceNext(msg_win);
+}
+
+/* Deluxe: open inventory menu for medicine selection */
+static void aQMgr_actor_talk_sick_open_menu(QUEST_MANAGER_ACTOR* manager) {
+    mSM_open_submenu(manager->submenu, mSM_OVL_INVENTORY, mSM_IV_OPEN_TAKE, 0);
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_HAND_ITEM_WAIT;
+    manager->talk_step = aQMgr_TALK_STEP_SICK_HAND_MEDICINE;
+    (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+    mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+}
+
+/* Deluxe: handle medicine handoff from player to sick NPC */
+static void aQMgr_actor_talk_sick_hand_medicine(QUEST_MANAGER_ACTOR* manager) {
+    NPC_ACTOR* client = (NPC_ACTOR*)*manager->client;
+    Animal_c* animal = client->npc_info.animal;
+    int looks = mNpc_LOOKS_BOY;
+
+    if (animal != NULL) {
+        looks = animal->id.looks;
+    }
+
+    if (manager->handover_item) {
+        /* Player gave medicine */
+        mQst_SetItemNameFreeStr(manager->handover_item, mMsg_FREE_STR2);
+        manager->msg_category = aQMgr_MSG_KIND_NONE;
+        manager->category_msg_no_start = aQMgr_get_sick_msg(0x259E, looks, 3);
+        manager->talk_step = aQMgr_TALK_STEP_SICK_GET_ITEM;
+
+#if VERSION >= VER_DELUXE
+        mNpc_PrescribeForSickAnimal(&l_sick_info, &Common_Get(now_private)->player_ID,
+                                     Common_Get(now_private)->player_ID.player_name);
+#endif
+
+        if (*manager->memory != NULL) {
+            mNpc_AddFriendship(*manager->memory, 3);
+        }
+    } else {
+        /* Player cancelled */
+        manager->msg_category = aQMgr_MSG_KIND_NONE;
+        manager->category_msg_no_start = aQMgr_get_sick_msg(0x25BC, looks, 3);
+        manager->talk_step = aQMgr_TALK_STEP_CHANGE_WAIT;
+    }
+
+    (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+    mMsg_ChangeMsgData(mMsg_Get_base_window_p(), manager->msg_no);
+    mMsg_request_main_appear_wait_type1(mMsg_Get_base_window_p());
+    mMsg_Unset_LockContinue(mMsg_Get_base_window_p());
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_MSG_APPEAR_WAIT;
+}
+
+/* Deluxe: set sick talk get item step */
+static void aQMgr_actor_talk_sick_get_item(QUEST_MANAGER_ACTOR* manager) {
+    manager->talk_step = aQMgr_TALK_STEP_SICK_REWARD;
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_NPC_HAND_WAIT_MSG_WAIT;
+}
+
+/* Deluxe: handle post-selection dialogue for sick quest */
+static void aQMgr_actor_talk_sick_after_select(QUEST_MANAGER_ACTOR* manager) {
+    NPC_ACTOR* client = (NPC_ACTOR*)*manager->client;
+    Animal_c* animal = client->npc_info.animal;
+    int looks = mNpc_LOOKS_BOY;
+
+    if (animal != NULL) {
+        looks = animal->id.looks;
+    }
+
+    if (manager->choice.talk_action == 0) {
+        manager->msg_category = aQMgr_MSG_KIND_NONE;
+        manager->category_msg_no_start = aQMgr_get_sick_msg(0x25DA, looks, 3);
+        manager->talk_step = aQMgr_TALK_STEP_SICK_REWARD_END;
+        manager->choice.talk_action = -1;
+        (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+        mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+    } else {
+        aQMgr_talk_quest_change_normal_or_hint(manager);
+    }
+
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_WAIT;
+}
+
+/* Deluxe: give reward for helping sick NPC */
+static void aQMgr_actor_talk_sick_reward(QUEST_MANAGER_ACTOR* manager) {
+    aQMgr_target_c* target = &manager->target;
+    NPC_ACTOR* client = (NPC_ACTOR*)*manager->client;
+    Animal_c* animal = client->npc_info.animal;
+    int looks = mNpc_LOOKS_BOY;
+
+    if (animal != NULL) {
+        looks = animal->id.looks;
+    }
+
+    aQMgr_actor_set_reward(manager);
+
+    if (aQMgr_actor_hand_reward(target) == TRUE) {
+        aQMgr_actor_set_free_str_reward(target);
+        manager->msg_category = aQMgr_MSG_KIND_NONE;
+        manager->category_msg_no_start = aQMgr_get_sick_msg(0x25F8, looks, 3);
+        manager->talk_step = aQMgr_TALK_STEP_SICK_REWARD_END;
+
+        sAdo_SysTrgStart(0x12F);
+        if (*manager->memory != NULL) {
+            mNpc_AddFriendship(*manager->memory, 3);
+        }
+    } else {
+        manager->msg_category = aQMgr_MSG_KIND_REWARD_FULL_ITEM;
+    }
+
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_WAIT;
+    aQMgr_actor_talk_finish(manager);
+    (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+    mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+}
+
+/* Deluxe: finalize sick quest reward */
+static void aQMgr_actor_talk_sick_reward_end(QUEST_MANAGER_ACTOR* manager) {
+    manager->msg_category = aQMgr_MSG_KIND_COMPLETE_END;
+    (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_NPC_TAKEOUT_REWARD);
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_WAIT;
+    aQMgr_actor_talk_finish(manager);
+    (*manager->talk_common_proc)(manager, aQMgr_TALK_COMMON_SET_MSG_NO);
+    mMsg_Set_continue_msg_num(mMsg_Get_base_window_p(), manager->msg_no);
+}
+
+/* Deluxe: sick villager dialogue main dispatcher */
+static void aQMgr_select_talk_sub_sick(QUEST_MANAGER_ACTOR* manager, int* talk_step, int* msg_category, int* msg_start) {
+    NPC_ACTOR* client = (NPC_ACTOR*)*manager->client;
+    Animal_c* animal = client->npc_info.animal;
+    int looks = mNpc_LOOKS_BOY;
+    int sick_idx;
+
+    if (animal != NULL) {
+        looks = animal->id.looks;
+    }
+
+    sick_idx = mNpc_GetSickAnimalIdx();
+
+    if (sick_idx != -1) {
+        Animal_c* sick_animal = &Save_Get(animals[sick_idx]);
+        int regist_idx;
+
+        if (mNpc_CheckCmpAnimalPersonalID(&sick_animal->id, &animal->id) == TRUE) {
+            /* Talking to the sick animal directly */
+            regist_idx = aQMgr_actor_check_own_quest_just(manager, mQst_QUEST_TYPE_CONTEST, mQst_CONTEST_KIND_SICK, 1);
+
+            if (regist_idx != -1) {
+                /* Quest is in progress and we're the one who accepted */
+                aQMgr_regist_c* regist = &manager->regist[regist_idx];
+
+                if (regist->pid != NULL &&
+                    mPr_CheckCmpPersonalID(regist->pid, &Common_Get(now_private)->player_ID) == TRUE) {
+                    /* We accepted, show hand medicine dialogue */
+                    *talk_step = aQMgr_TALK_STEP_SICK_BEFORE_SELECT;
+                    *msg_category = aQMgr_MSG_KIND_NONE;
+                    *msg_start = aQMgr_get_sick_msg(0x2544, looks, 3);
+                    manager->regist_idx = regist_idx;
+                    return;
+                }
+            }
+
+            /* Sick animal, but no active quest for us */
+            regist_idx = aQMgr_actor_check_own_quest_just(manager, mQst_QUEST_TYPE_CONTEST, mQst_CONTEST_KIND_SICK, 0);
+
+            if (regist_idx != -1) {
+                /* Quest exists but not started */
+                *talk_step = aQMgr_TALK_STEP_SICK_BEFORE_SELECT;
+                *msg_category = aQMgr_MSG_KIND_NONE;
+                *msg_start = aQMgr_get_sick_msg(0x2526, looks, 3);
+                manager->regist_idx = regist_idx;
+                return;
+            }
+
+            /* Just talking to sick animal with no quest */
+            *talk_step = aQMgr_TALK_STEP_FINISH;
+            *msg_category = aQMgr_MSG_KIND_NONE;
+            *msg_start = aQMgr_get_sick_msg(0x2508, looks, 3);
+        } else {
+            /* Talking to a different animal about the sick one */
+            if (aQMgr_check_sick_other_talk(&l_sick_info, animal, &Common_Get(now_private)->player_ID) == TRUE) {
+                {
+                    u8 name_buf[ANIMAL_NAME_LEN];
+                    mNpc_GetAnimal2Name(name_buf, &Save_Get(animals[sick_idx]));
+                    mMsg_Set_free_str(mMsg_Get_base_window_p(), mMsg_FREE_STR12, name_buf, ANIMAL_NAME_LEN);
+                }
+                *talk_step = aQMgr_TALK_STEP_FINISH;
+                *msg_category = aQMgr_MSG_KIND_NONE;
+                *msg_start = aQMgr_get_sick_msg(0x24EA, looks, 3);
+            } else {
+                *talk_step = -1;
+            }
+        }
+    } else {
+        *talk_step = -1;
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

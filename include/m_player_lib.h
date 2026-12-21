@@ -61,6 +61,7 @@ extern int mPlib_Get_ItemKindTOBalloonShapeType(int item_kind);
 extern void mPlib_request_main_release_creature_balloon_from_submenu(mActor_name_t itemNo, int gold_scoop_flag);
 extern void mPlib_request_main_wait_from_submenu(void);
 extern void mPlib_request_main_demo_get_golden_item_from_submenu(void);
+extern void mPlib_request_main_twitch_catch(mActor_name_t item, int catch_type, const char* username);
 extern void mPlib_request_main_mail_land_from_submenu(void);
 extern void mPlib_request_main_demo_wait_from_submenu(ACTOR* speak_actor_p);
 extern void mPlib_Set_unable_wade(int v);
@@ -201,6 +202,11 @@ extern void mPlib_Set_change_color_request(void);
 #define GET_PLAYER_ACTOR_ACTOR(play) ((ACTOR*)GET_PLAYER_ACTOR(play))
 #define GET_PLAYER_ACTOR_NOW_ACTOR() ((ACTOR*)GET_PLAYER_ACTOR_NOW())
 #define GET_PLAYER_ACTOR_GAME_ACTOR(game) ((ACTOR*)GET_PLAYER_ACTOR_GAME(game))
+
+#if VERSION >= VER_GAFU01_00
+extern void mPlib_Load_PlayerTexAndPallet_size(void* tex_p, void* pal_p, int idx, int* tex_size_p, int* pal_size_p);
+extern int mPlib_Check_reflect(GAME_PLAY* play, xyz_t* pos);
+#endif
 
 #ifdef __cplusplus
 }

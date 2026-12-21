@@ -1287,6 +1287,52 @@ static void aSEN_set_matrix(NPC_SENDO_ACTOR* sendo) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+
+static void aSEN_set_music_str(NPC_SENDO_ACTOR* sendo) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+    u8 str[mBGM_MUSIC_NAME_LEN];
+
+    mBGM_GetCurrentMusicName(str);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, str, mBGM_MUSIC_NAME_LEN);
+}
+
+static void aSEN_present_start_wait_talk_proc(NPC_SENDO_ACTOR* sendo, GAME_PLAY* play) {
+    int value = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 0x1);
+
+    if (value == 0x2) {
+        aSEN_setup_think_proc(sendo, play, aSEN_ACTION_TALK_START_WAIT);
+    }
+}
+
+static void aSEN_present_trans_takeout_talk_proc(NPC_SENDO_ACTOR* sendo, GAME_PLAY* play) {
+    if (sendo->npc_class.left_hand.item_actor_p == NULL) {
+        ACTOR* item_actor = CLIP(handOverItem_clip)->birth_proc(
+            EMPTY_NO, 0x7, 0x1, (ACTOR*)sendo);
+
+        if (item_actor) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc((ACTOR*)sendo, 0x1);
+            sendo->npc_class.left_hand.item_actor_p = item_actor;
+        }
+    }
+
+    if (sendo->npc_class.draw.main_animation_state == cKF_STATE_STOPPED) {
+        if (CLIP(handOverItem_clip)->master_actor == (ACTOR*)sendo) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc(
+                (ACTOR*)sendo, aHOI_REQUEST_TRANS_WAIT);
+            aSEN_setup_think_proc(sendo, play, aSEN_ACTION_TALK_START_WAIT);
+        }
+    }
+}
+
+static void aSEN_present_trans_wait_talk_proc(NPC_SENDO_ACTOR* sendo, GAME_PLAY* play) {
+    if (CLIP(handOverItem_clip)->master_actor != (ACTOR*)sendo) {
+        aSEN_setup_think_proc(sendo, play, aSEN_ACTION_TALK_START_WAIT);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aSEN_actor_move(ACTOR* actorx, GAME* game) {
     NPC_SENDO_ACTOR* sendo = (NPC_SENDO_ACTOR*)actorx;
 

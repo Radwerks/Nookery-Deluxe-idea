@@ -125,3 +125,23 @@ extern u8* mEA_dl_carde_program_p() {
 extern size_t mEA_dl_carde_program_size() {
     return Common_Get(carde_program_size);
 }
+
+#if VERSION >= VER_DELUXE
+extern u32 mEA_getcrc32(u8* data, int size) {
+    u32 crc = CRC32_START_VALUE;
+    int i = 0;
+
+    do {
+        crc = (crc >> 8) ^ crcTable[(crc ^ data[i]) & 0xFF];
+        i++;
+    } while ((u32)i != (u32)size);
+
+    return crc;
+}
+
+extern u16 mEA_getcrc16(u8* data, int size) {
+    u32 crc32 = mEA_getcrc32(data, size);
+
+    return (u16)((crc32 >> 16) ^ (crc32 & 0xFFFF));
+}
+#endif

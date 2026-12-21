@@ -37,6 +37,12 @@
 #include "m_calendar_ovl.h"
 #include "m_passwordMake_ovl.h"
 #include "m_passwordChk_ovl.h"
+
+#if VERSION >= VER_DELUXE
+#include "m_skintone_ovl.h"
+#include "m_storage_ovl.h"
+#endif
+
 #include "m_tag_ovl.h"
 #include "m_hand_ovl.h"
 #include "m_haniwaPortrait_ovl.h"
@@ -1948,6 +1954,30 @@ static mSM_Ovl_dlftbl_c mSM_program_dlftbl[] = {
         &mPC_passwordChk_ovl_set_proc,
         FALSE,
     },
+
+#if VERSION >= VER_DELUXE
+    {
+        0,
+        0,
+        NULL,
+        NULL,
+        &mST_skintone_ovl_construct,
+        &mST_skintone_ovl_destruct,
+        &mST_skintone_ovl_set_proc,
+        FALSE,
+    },
+    {
+        0,
+        0,
+        NULL,
+        NULL,
+        &mSO_storage_ovl_construct,
+        &mSO_storage_ovl_destruct,
+        &mSO_storage_ovl_set_proc,
+        FALSE,
+    },
+#endif
+
 };
 
 // clang-format off
@@ -2465,3 +2495,45 @@ extern void mSM_menu_ovl_init(Submenu* submenu) {
     submenu->draw_proc = &mSM_menu_ovl_draw;
     mSM_menu_ovl_move(submenu);
 }
+
+#if VERSION >= VER_DELUXE
+
+#include "m_keyboard.h"
+
+/* Deluxe: translate GC keyboard input into submenu trigger buttons (276B) */
+static void mSM_AddKeyboardInput(Submenu* submenu) {
+    mSM_Control_c* control = &submenu->overlay->menu_control;
+    u32 trigger = control->trigger;
+
+    if (!GCKB_IsAnyKeyboardEnabled()) {
+        return;
+    }
+
+    /* Arrow keys map to C-stick directions */
+    if (GCKB_IsKeyTriggered(0x52)) { /* Up arrow */
+        trigger |= BUTTON_CUP;
+    }
+    if (GCKB_IsKeyTriggered(0x51)) { /* Down arrow */
+        trigger |= BUTTON_CDOWN;
+    }
+    if (GCKB_IsKeyTriggered(0x50)) { /* Left arrow */
+        trigger |= BUTTON_CLEFT;
+    }
+    if (GCKB_IsKeyTriggered(0x4F)) { /* Right arrow */
+        trigger |= BUTTON_CRIGHT;
+    }
+
+    /* Enter key maps to A button */
+    if (GCKB_IsKeyTriggered(0x28)) { /* Enter */
+        trigger |= BUTTON_A;
+    }
+
+    /* Escape key maps to B button */
+    if (GCKB_IsKeyTriggered(0x29)) { /* Escape */
+        trigger |= BUTTON_B;
+    }
+
+    control->trigger = trigger;
+}
+
+#endif /* VERSION >= VER_DELUXE */

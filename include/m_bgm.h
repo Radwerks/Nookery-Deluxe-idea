@@ -55,6 +55,7 @@ extern void mBGMPsComp_MDPlayerPos_param_set(const xyz_t* pos, u16 angle, u16 md
 extern void mBGMPsComp_scene_mode(u8 mode);
 extern void mBGMPsComp_museum_status(u8 status);
 extern int mBGMPsComp_execute_bgm_num_get();
+extern void mBGMPsComp_md_state(int volume);
 extern void mBGMForce_inform_start();
 extern void mBGMForce_inform_end();
 extern void mBGMForce_room_nonstop_start();
@@ -63,6 +64,11 @@ extern void mBGM_ct();
 extern void mBGM_init();
 extern void mBGM_cleanup();
 extern void mBGM_reset();
+
+#if VERSION >= VER_DELUXE
+#define mBGM_MUSIC_NAME_LEN 16
+extern void mBGM_GetCurrentMusicName(u8* dst);
+#endif
 
 #ifdef __cplusplus
 }

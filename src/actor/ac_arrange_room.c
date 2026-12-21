@@ -185,3 +185,57 @@ static void aAR_Redma() {
         mRmTp_CopyFloorData(arrange_room->floor_data_p, arrange_room->floor_num);
     }
 }
+
+#if VERSION >= VER_DELUXE
+static void aAR_DrawFloor8b(ACTOR* actor, GAME* game) {
+    u8* ptr;
+    ARRANGE_ROOM_ACTOR* arrange_room = (ARRANGE_ROOM_ACTOR*)actor;
+    GRAPH* graph;
+
+    ptr = arrange_room->floor_data_p;
+
+    _texture_z_light_fog_prim(game->graph);
+
+    graph = game->graph;
+
+    Matrix_translate(0.0f, 0.0f, 0.0f, MTX_LOAD);
+    Matrix_scale(0.0625f, 0.0625f, 0.0625f, MTX_MULT);
+
+    OPEN_DISP(graph);
+
+    gSPMatrix(NEXT_POLY_OPA_DISP, _Matrix_to_Mtx_new(game->graph), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_8, ptr);
+    gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_9, ptr + 0x1000);
+    gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_A, ptr + 0x2000);
+    gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_B, ptr + 0x3000);
+    gSPDisplayList(NEXT_POLY_OPA_DISP, rom_myhome2_floor_model);
+
+    CLOSE_DISP(graph);
+}
+
+static void aAR_DrawWall8b(ACTOR* actor, GAME* game) {
+    u8* ptr;
+    ARRANGE_ROOM_ACTOR* arrange_room = (ARRANGE_ROOM_ACTOR*)actor;
+    GRAPH* graph;
+
+    ptr = arrange_room->wall_data_p;
+
+    _texture_z_light_fog_prim(game->graph);
+
+    graph = game->graph;
+
+    Matrix_translate(0.0f, 0.0f, 0.0f, MTX_LOAD);
+    Matrix_scale(0.0625f, 0.0625f, 0.0625f, MTX_MULT);
+
+    OPEN_DISP(graph);
+
+    gSPMatrix(NEXT_POLY_OPA_DISP, _Matrix_to_Mtx_new(game->graph), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_8, ptr);
+    gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_9, ptr + 0x1000);
+
+    gSPDisplayList(NEXT_POLY_OPA_DISP, rom_myhome2_wall_model);
+    gSPDisplayList(NEXT_POLY_OPA_DISP, rom_myhome2_wall_modelT);
+
+    CLOSE_DISP(graph);
+}
+#endif /* VERSION >= VER_DELUXE */

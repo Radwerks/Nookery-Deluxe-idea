@@ -365,6 +365,15 @@ static void mFont_SetVertex_dol(Vtx* vtx, int x, int y, int s, int t) {
 #define SCREEN_WIDTH 320
 #define SCREEN_HEIGHT 240
 
+#if VERSION >= VER_DELUXE
+/* In widescreen mode the ortho projection covers the wider logical screen
+ * so that 2D elements maintain correct aspect ratio when Dolphin stretches
+ * the 4:3 EFB to 16:9.  Vertex positions continue using the 4:3 half-width
+ * (160) so that text/UI remains centered and un-distorted. */
+#define HALF_SCR_WIDTH_ORTHO (widescreen_enabled ? ((f32)(SCREEN_WIDTH_WIDE / 2)) : ((f32)(SCREEN_WIDTH / 2)))
+#define NHALF_SCR_WIDTH_ORTHO (-(HALF_SCR_WIDTH_ORTHO))
+#endif /* VER_DELUXE */
+
 #define HALF_SCR_WIDTH ((f32)(SCREEN_WIDTH / 2))
 #define HALF_SCR_HEIGHT ((f32)(SCREEN_HEIGHT / 2))
 #define NHALF_SCR_WIDTH ((f32)(-SCREEN_WIDTH / 2))
@@ -598,9 +607,10 @@ extern f32 mFont_SetLineStrings(
 }
 
 extern void mFont_CulcOrthoMatrix(N64Mtx* m) {
+  f32 half_w = HALF_SCR_WIDTH; /* Nookery handles widescreen in its renderer */
   guOrtho(
     m,
-    NHALF_SCR_WIDTH * mFont_SCALE_F, HALF_SCR_WIDTH * mFont_SCALE_F,
+    -half_w * mFont_SCALE_F, half_w * mFont_SCALE_F,
     NHALF_SCR_HEIGHT * mFont_SCALE_F, HALF_SCR_HEIGHT * mFont_SCALE_F,
     -800.0f, 800.0f,
     1.0f
@@ -929,6 +939,38 @@ static void mFontSentence_ContProc_space(mFontSentence* this, Gfx** gfx_pp) {
   int c = *(this->sentence_p + this->now_idx + 2);
   this->width += c * character->scaled_size.x;
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: set character scale in sentence processor (124B).
+ * Reads a scale value from the control code data stream and
+ * applies it to the current character's x/y scale. */
+static void mFontSentence_ContProc_set_char_scale(mFontSentence* this, Gfx** gfx_pp) {
+  mFontChar* character = &this->character;
+  int scale_val = *(this->sentence_p + this->now_idx + 2);
+  f32 scale = (f32)scale_val * (1.0f / 32.0f);
+  f32 inv_scale = 1.0f / scale;
+
+  character->scale.x = scale;
+  character->scale.y = scale;
+  character->inv_scale.x = inv_scale;
+  character->inv_scale.y = inv_scale;
+
+  character->flags |= (mFont_CHAR_FLAG_SCALE | mFont_CHAR_FLAG_SCALE_RESET);
+}
+
+/* Deluxe: set font line in sentence processor (120B).
+ * Reads a line type from the control code data and updates
+ * the sentence line type and character Y offset accordingly. */
+static void mFontSentence_ContProc_set_font_line(mFontSentence* this, Gfx** gfx_pp) {
+  mFontChar* character = &this->character;
+  int line_type = *(this->sentence_p + this->now_idx + 2);
+  int offset_val = *(this->sentence_p + this->now_idx + 3);
+
+  this->line_type = line_type;
+  character->ofs_y = mFontSentence_line_offset_calc(this->line_type);
+  character->position.y = this->position.y + (f32)((s8)(offset_val - 128));
+}
+#endif /* VER_DELUXE */
 
 static mFont_ControlCodeSentenceFunc mFontSentence_cont_proc_get(int control_code) {
   if (control_code == mFont_CONT_CODE_SET_LINE_OFFSET) {

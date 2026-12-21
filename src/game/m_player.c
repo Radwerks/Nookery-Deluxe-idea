@@ -1,5 +1,6 @@
 #include "m_player_lib.h"
 
+#include <stdio.h>
 #include "libultra/libultra.h"
 #include "m_play.h"
 #include "m_common_data.h"
@@ -27,6 +28,9 @@
 #include "ac_set_ovl_gyoei.h"
 #include "m_vibctl.h"
 #include "m_debug.h"
+#if VERSION >= VER_DELUXE
+#include "m_museum_display.h"
+#endif
 
 #ifdef MOUSE_INPUT
 #include "game_pointer.h"
@@ -132,6 +136,10 @@ static int Player_actor_check_able_request_main_index_for_reset(int request_main
 static void Player_actor_putin_item(int slot, mActor_name_t item, xyz_t* pos_p);
 static void Player_actor_putin_item_layer2(int slot, mActor_name_t item, xyz_t* pos_p);
 static void Player_actor_putin_furniture(GAME* game, int slot, mActor_name_t item);
+
+static int Player_actor_CheckController_forTool_common(GAME* game, int idx1, int idx2, int mode);
+static void Player_actor_Set_ItemNoSubmenu(mActor_name_t item);
+static void Player_actor_CheckAndRequest_NextGotoSecretbase_common(ACTOR* actorx, f32* timer_p, int* state_p);
 
 static void Player_actor_sound_SetStatus(ACTOR* actor);
 static void Player_actor_set_sound_common1(xyz_t* pos, u16 id);
@@ -331,7 +339,11 @@ static int Player_actor_request_main_swing_net(GAME* game, int priority);
 static int Player_actor_request_main_ready_walk_net(GAME* game, int priority);
 static int Player_actor_request_main_pull_net(GAME* game, int priority);
 static int Player_actor_request_main_stop_net(GAME* game, int priority);
-static int Player_actor_request_main_notice_net(GAME* game, int already_collected, int priority);
+static int Player_actor_request_main_notice_net(GAME* game, int already_collected,
+#if VERSION >= VER_DELUXE
+                                                int first_catch,
+#endif
+                                                int priority);
 static int Player_actor_request_main_putaway_net(GAME* game, int exchange_flag, int priority);
 static int Player_actor_request_main_cast_rod(GAME* game, const xyz_t* pos, int priority);
 static int Player_actor_request_main_air_rod(GAME* game, int priority);
@@ -695,6 +707,9 @@ static void Player_actor_request_main_demo_wait_from_submenu(ACTOR*, GAME*);
 static void Player_actor_request_main_release_creature_from_submenu(ACTOR*, GAME*);
 static void Player_actor_request_main_mail_land_from_submenu(ACTOR*, GAME*);
 static void Player_actor_request_main_demo_get_golden_item_from_submenu(ACTOR*, GAME*);
+#if VERSION >= VER_DELUXE
+static void Player_actor_request_main_twitch_catch_from_submenu(ACTOR*, GAME*);
+#endif
 
 static void Player_actor_request_main_change_from_submenu(ACTOR* actorx, GAME* game) {
     static const mPlayer_REQUEST_MAIN_CHANGE_FROM_SUBMENU_PROC proc[] = {
@@ -819,6 +834,16 @@ static void Player_actor_request_main_change_from_submenu(ACTOR* actorx, GAME* g
         &Player_actor_request_main_demo_get_golden_item_from_submenu,
         NULL,
         NULL,
+#if VERSION >= VER_DELUXE
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        &Player_actor_request_main_twitch_catch_from_submenu,
+#endif
     };
 
     if (mPlib_Check_SetOrderSubmenu()) {
@@ -916,6 +941,13 @@ static void Player_actor_settle_main_Demo_getoff_boat_standup(ACTOR*, GAME*);
 static void Player_actor_settle_main_Demo_getoff_boat(ACTOR*, GAME*);
 static void Player_actor_settle_main_Demo_get_golden_item(ACTOR*, GAME*);
 static void Player_actor_settle_main_Demo_get_golden_item2(ACTOR*, GAME*);
+#if VERSION >= VER_DELUXE
+static void Player_actor_settle_main_Ready_secretbase(ACTOR*, GAME*);
+static void Player_actor_settle_main_Fall_secretbase(ACTOR*, GAME*);
+static void Player_actor_settle_main_Struggle_secretbase(ACTOR*, GAME*);
+static void Player_actor_settle_main_Notice_mush_ftr(ACTOR*, GAME*);
+static void Player_actor_settle_main_Twitch_catch(ACTOR*, GAME*);
+#endif
 
 static void Player_actor_settle_main(ACTOR* actorx, GAME* game) {
     static const mPlayer_SETTLE_MAIN_PROC proc[] = {
@@ -1040,6 +1072,16 @@ static void Player_actor_settle_main(ACTOR* actorx, GAME* game) {
         &Player_actor_settle_main_Demo_get_golden_item,
         &Player_actor_settle_main_Demo_get_golden_item2,
         NULL,
+#if VERSION >= VER_DELUXE
+        &Player_actor_settle_main_Ready_secretbase,
+        &Player_actor_settle_main_Fall_secretbase,
+        &Player_actor_settle_main_Struggle_secretbase,
+        NULL,
+        &Player_actor_settle_main_Notice_mush_ftr,
+        NULL,
+        NULL,
+        &Player_actor_settle_main_Twitch_catch,
+#endif
     };
 
     PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
@@ -1177,6 +1219,16 @@ static void Player_actor_setup_main_Demo_getoff_boat(ACTOR*, GAME*);
 static void Player_actor_setup_main_Demo_get_golden_item(ACTOR*, GAME*);
 static void Player_actor_setup_main_Demo_get_golden_item2(ACTOR*, GAME*);
 static void Player_actor_setup_main_Demo_get_golden_axe_wait(ACTOR*, GAME*);
+#if VERSION >= VER_DELUXE
+static void Player_actor_setup_main_Ready_secretbase(ACTOR*, GAME*);
+static void Player_actor_setup_main_Fall_secretbase(ACTOR*, GAME*);
+static void Player_actor_setup_main_Struggle_secretbase(ACTOR*, GAME*);
+static void Player_actor_setup_main_Water_flower(ACTOR*, GAME*);
+static void Player_actor_setup_main_Notice_mush_ftr(ACTOR*, GAME*);
+static void Player_actor_setup_main_Pull_cracker(ACTOR*, GAME*);
+static void Player_actor_setup_main_Throw_airplane(ACTOR*, GAME*);
+static void Player_actor_setup_main_Twitch_catch(ACTOR*, GAME*);
+#endif
 
 static int Player_actor_change_main_index(ACTOR* actorx, GAME* game) {
     static const mPlayer_SETUP_MAIN_PROC proc[] = {
@@ -1301,6 +1353,16 @@ static int Player_actor_change_main_index(ACTOR* actorx, GAME* game) {
         &Player_actor_setup_main_Demo_get_golden_item,
         &Player_actor_setup_main_Demo_get_golden_item2,
         &Player_actor_setup_main_Demo_get_golden_axe_wait,
+#if VERSION >= VER_DELUXE
+        &Player_actor_setup_main_Ready_secretbase,
+        &Player_actor_setup_main_Fall_secretbase,
+        &Player_actor_setup_main_Struggle_secretbase,
+        &Player_actor_setup_main_Water_flower,
+        &Player_actor_setup_main_Notice_mush_ftr,
+        &Player_actor_setup_main_Pull_cracker,
+        &Player_actor_setup_main_Throw_airplane,
+        &Player_actor_setup_main_Twitch_catch,
+#endif
     };
     PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
 
@@ -1456,6 +1518,19 @@ static void Player_actor_main_Demo_getoff_boat(ACTOR*, GAME*);
 static void Player_actor_main_Demo_get_golden_item(ACTOR*, GAME*);
 static void Player_actor_main_Demo_get_golden_item2(ACTOR*, GAME*);
 static void Player_actor_main_Demo_get_golden_axe_wait(ACTOR*, GAME*);
+#if VERSION >= VER_DELUXE
+static void Player_actor_main_Ready_secretbase(ACTOR*, GAME*);
+static void Player_actor_main_Fall_secretbase(ACTOR*, GAME*);
+static void Player_actor_main_Struggle_secretbase(ACTOR*, GAME*);
+static void Player_actor_main_Water_flower(ACTOR*, GAME*);
+static void Player_actor_main_Notice_mush_ftr(ACTOR*, GAME*);
+static void Player_actor_main_Pull_cracker(ACTOR*, GAME*);
+static void Player_actor_main_Throw_airplane(ACTOR*, GAME*);
+static void Player_actor_main_Twitch_catch(ACTOR*, GAME*);
+static void Player_actor_check_place_recent_design(void);
+static void Player_actor_check_remove_design(void);
+static void Player_actor_check_fold_paper_airplane(void);
+#endif
 
 #ifdef PC_ENHANCEMENTS
 
@@ -1743,6 +1818,16 @@ extern void Player_actor_move(ACTOR* actorx, GAME* game) {
         &Player_actor_main_Demo_get_golden_item,
         &Player_actor_main_Demo_get_golden_item2,
         &Player_actor_main_Demo_get_golden_axe_wait,
+#if VERSION >= VER_DELUXE
+        &Player_actor_main_Ready_secretbase,
+        &Player_actor_main_Fall_secretbase,
+        &Player_actor_main_Struggle_secretbase,
+        &Player_actor_main_Water_flower,
+        &Player_actor_main_Notice_mush_ftr,
+        &Player_actor_main_Pull_cracker,
+        &Player_actor_main_Throw_airplane,
+        &Player_actor_main_Twitch_catch,
+#endif
     };
     PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
     int idx;
@@ -1758,6 +1843,11 @@ extern void Player_actor_move(ACTOR* actorx, GAME* game) {
 
 #ifdef PC_ENHANCEMENTS
     Player_actor_check_and_switch_tool(game);
+#endif
+#if VERSION >= VER_DELUXE
+    Player_actor_check_place_recent_design();
+    Player_actor_check_remove_design();
+    Player_actor_check_fold_paper_airplane();
 #endif
 }
 
@@ -1798,6 +1888,10 @@ extern void Player_actor_draw(ACTOR* actorx, GAME* game) {
         mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL,
         mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL,
         mPlayer_DRAW_TYPE_NORMAL,
+#if VERSION >= VER_DELUXE
+        mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL,
+        mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL, mPlayer_DRAW_TYPE_NORMAL,
+#endif
     };
 
     static const mPlayer_DRAW_PROC proc[] = {
@@ -1817,3 +1911,974 @@ extern void Player_actor_draw(ACTOR* actorx, GAME* game) {
         }
     }
 }
+
+#if VERSION >= VER_DELUXE
+
+static int l_last_design_no = 0;
+
+/* Deluxe: set last used design number (0-7) */
+extern void Player_actor_set_last_design_no(int no) {
+    l_last_design_no = no & 7;
+}
+
+/* Deluxe: get bell amount for money item */
+extern u32 Player_actor_GetAmtForMoney(mActor_name_t item) {
+    return mPr_GetAmountForMoneyItem(item);
+}
+
+/* Deluxe: cracker normal item main (no-op) */
+static int Player_actor_Item_main_cracker_normal(ACTOR* actorx, GAME* game) {
+    return 0;
+}
+
+/* Deluxe: watercan normal item main (no-op) */
+static int Player_actor_Item_main_watercan_normal(ACTOR* actorx, GAME* game) {
+    return 0;
+}
+
+/* Deluxe: paper airplane normal item main (no-op) */
+static int Player_actor_Item_main_airplane_normal(ACTOR* actorx, GAME* game) {
+    return 0;
+}
+
+/* Deluxe: sound effect wrappers */
+static void Player_actor_sound_osaisen(ACTOR* actorx) {
+    Player_actor_set_sound_common2(actorx, 0x14E);
+}
+
+static void Player_actor_sound_cracker(ACTOR* actorx) {
+    Player_actor_set_sound_common2(actorx, 0x14F);
+}
+
+static void Player_actor_sound_ResetKanshiCenterIn(ACTOR* actorx) {
+    Player_actor_set_sound_common2(actorx, 0x474);
+}
+
+static void Player_actor_sound_SE_HitScoopShell(ACTOR* actorx) {
+    Player_actor_set_sound_common2(actorx, 0x131);
+}
+
+/* Deluxe: SetSound wrappers needed by include files */
+static void Player_actor_SetSound_Pull_cracker(ACTOR* actorx) {
+    PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
+
+    if (Player_actor_Check_AnimationFrame(&player->keyframe0.frame_control, 19.0f)) {
+        Player_actor_sound_cracker(actorx);
+    }
+}
+
+static void Player_actor_SetSound_Ready_secretbase(ACTOR* actorx) {
+    PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
+
+    if (Player_actor_Check_AnimationFrame(&player->keyframe0.frame_control, 5.0f)) {
+        Player_actor_sound_ResetKanshiCenterIn(actorx);
+    }
+}
+
+/* Deluxe: WrapToolSlot - clamp tool slot index to 0-14 */
+static int WrapToolSlot(int slot) {
+    if (slot < 0) {
+        return 14;
+    }
+    if (slot >= 15) {
+        return 0;
+    }
+    return slot;
+}
+
+/* Deluxe: TrySwitchToolSlot - cycle to next/prev tool in inventory via D-pad */
+static void TrySwitchToolSlot(GAME* game, int direction) {
+    static int last_tool_slot = 0;
+    static int last_direction = 0;
+    Private_c* priv;
+    mActor_name_t held_item;
+    mActor_name_t slot_item;
+    int search_slot;
+    int i;
+
+    priv = Common_Get(now_private);
+    held_item = priv->equipment;
+
+    /* Validate last_tool_slot */
+    if (last_tool_slot < 0 || last_tool_slot >= mPr_POCKETS_SLOT_COUNT) {
+        last_tool_slot = 0;
+    }
+
+    /* If nothing equipped, try to equip from last remembered slot */
+    if (held_item == 0) {
+        slot_item = priv->inventory.pockets[last_tool_slot];
+
+        if (mPr_GET_ITEM_COND(priv->inventory.item_conditions, last_tool_slot) == mPr_ITEM_COND_NORMAL &&
+            ITEM_IS_TOOL(slot_item)) {
+            priv->equipment = slot_item;
+            mPr_SetPossessionItem(priv, last_tool_slot, EMPTY_NO, 0);
+            Player_actor_request_main_takeout_item(game, mPlayer_REQUEST_PRIORITY_37);
+            return;
+        }
+    }
+
+    /* Direction correction: if direction changed, undo previous step */
+    if (last_direction != 0 && direction != last_direction) {
+        last_tool_slot = WrapToolSlot(last_tool_slot - last_direction);
+    }
+
+    /* Search for next tool in the given direction */
+    search_slot = WrapToolSlot(last_tool_slot + direction);
+
+    for (i = 0; i < mPr_POCKETS_SLOT_COUNT; i++) {
+        slot_item = priv->inventory.pockets[search_slot];
+
+        if (mPr_GET_ITEM_COND(priv->inventory.item_conditions, search_slot) == mPr_ITEM_COND_NORMAL &&
+            ITEM_IS_TOOL(slot_item)) {
+            /* Found a valid tool - swap with currently equipped item */
+            if (held_item != 0) {
+                if (held_item >= 0x2224 && held_item <= 0x222B) {
+                    /* Single-use tools: clear the slot instead of swapping back */
+                    mPr_SetPossessionItem(priv, search_slot, EMPTY_NO, 0);
+                } else {
+                    /* Swap old item into this slot */
+                    mPr_SetPossessionItem(priv, search_slot, held_item, 0);
+                }
+            } else {
+                /* Nothing equipped - just clear the slot */
+                mPr_SetPossessionItem(priv, search_slot, EMPTY_NO, 0);
+            }
+
+            priv->equipment = slot_item;
+            last_tool_slot = search_slot;
+            last_direction = direction;
+            Player_actor_request_main_takeout_item(game, mPlayer_REQUEST_PRIORITY_37);
+            return;
+        }
+
+        search_slot = WrapToolSlot(search_slot + direction);
+    }
+
+    /* No tool found - silently return */
+}
+
+/* Deluxe: CheckCollidedWithFuusen - check if actor is balloon (0xB2) */
+static int Player_actor_CheckCollidedWithFuusen(ACTOR* actorx) {
+    if (actorx == NULL) {
+        return FALSE;
+    }
+    if (actorx->id == 0xB2) {
+        *((u8*)actorx + 0x1A9) = 1;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* Deluxe: check controller for tool usage (stub -- not yet decompiled) */
+static int Player_actor_CheckController_forTool_common(GAME* game, int idx1, int idx2, int mode) {
+    (void)game; (void)idx1; (void)idx2; (void)mode;
+    return 0;
+}
+
+/* Deluxe: CheckController_forCracker */
+static int Player_actor_CheckController_forCracker(GAME* game) {
+    return Player_actor_CheckController_forTool_common(game, 0x39, 0x39, 1);
+}
+
+/* Deluxe: CheckController_forWaterCan */
+static int Player_actor_CheckController_forWaterCan(GAME* game) {
+    return Player_actor_CheckController_forTool_common(game, 0xB, 0xC, 1);
+}
+
+/* Deluxe: extern declarations for Deluxe-only functions without headers */
+extern void bg_item_common_water_flower(int bx, int bz, int ut_x, int ut_z);
+extern int mCoBG_CheckLineSegmentIntersection_XZ(const xyz_t* p0, const xyz_t* p1, const xyz_t* p2, const xyz_t* p3);
+extern int mEv_CheckTitleDemo(void);
+extern int goto_other_scene(GAME_PLAY* play, Door_data_c* door_data, int update_player_mode);
+extern int aDS_place(int ut_x, int ut_z, u8 pattern_idx);
+extern int aDS_remove(int ut_x, int ut_z);
+
+/* Deluxe: Forward declarations for functions used in include files */
+static void Player_actor_set_nextgoto_info_type3(ACTOR* actorx);
+static void Player_actor_Water_Single_Flower(const xyz_t* pos, s16 angle, GAME* game);
+static void Player_actor_Water_3x3_Flower(const xyz_t* pos, s16 angle, GAME* game);
+
+/* Deluxe Main Index includes */
+#include "../src/game/m_player_main_secretbase.c_inc"
+#include "../src/game/m_player_main_water_flower.c_inc"
+#include "../src/game/m_player_main_notice_mush_ftr.c_inc"
+#include "../src/game/m_player_main_pull_cracker.c_inc"
+#include "../src/game/m_player_main_throw_airplane.c_inc"
+#include "../src/game/m_player_main_twitch_catch.c_inc"
+
+/* Deluxe: Forward declaration for type2 (complex scene transition) */
+static void Player_actor_set_nextgoto_info_type2(ACTOR* actorx, int type, int* state_p);
+
+/* Deluxe: set_nextgoto_info_type3 - secretbase scene transition trigger */
+static void Player_actor_set_nextgoto_info_type3(ACTOR* actorx) {
+    int main_idx;
+    int* state_p = NULL;
+
+    main_idx = mPlib_get_player_actor_main_index(gamePT);
+    if (main_idx == mPlayer_INDEX_READY_SECRETBASE) {
+        state_p = &((PLAYER_ACTOR*)actorx)->main_data.secretbase.ival;
+    } else {
+        main_idx = mPlib_get_player_actor_main_index(gamePT);
+        if (main_idx == mPlayer_INDEX_FALL_SECRETBASE) {
+            state_p = &((PLAYER_ACTOR*)actorx)->main_data.secretbase.ival;
+        } else {
+            main_idx = mPlib_get_player_actor_main_index(gamePT);
+            if (main_idx == mPlayer_INDEX_STRUGGLE_SECRETBASE) {
+                state_p = &((PLAYER_ACTOR*)actorx)->main_data.secretbase.ival;
+            }
+        }
+    }
+
+    Player_actor_set_nextgoto_info_type2(actorx, 1, state_p);
+}
+
+/* Deluxe: set_nextgoto_info_type2 - scene transition setup for secretbase */
+static void Player_actor_set_nextgoto_info_type2(ACTOR* actorx, int type, int* state_p) {
+    static Door_data_c door_data = {
+        0x37, 6, 0, 0, { 340, 0, 160 }, 0, 1, { 0, 0, 0 }
+    };
+    f32 sin_val;
+    f32 cos_val;
+    f32 pos_x;
+    f32 pos_y;
+    f32 pos_z;
+    s16 angle;
+    GAME_PLAY* play;
+
+    if (state_p != NULL && *state_p != 0) {
+        goto done;
+    }
+
+    play = (GAME_PLAY*)gamePT;
+    if (goto_other_scene(play, &door_data, 1) != 1) {
+        if (type == 0) {
+            goto done;
+        }
+        mDemo_End(actorx);
+        goto done;
+    }
+
+    angle = actorx->shape_info.rotation.y;
+
+    Common_Get(door_data).exit_orientation = 0;
+    Common_Get(door_data).next_scene_id = Common_Get(door_data).next_scene_id;
+    Common_Get(door_data).exit_type = 0;
+    Common_Get(door_data).extra_data = 0;
+
+    sin_val = sin_s(angle);
+    pos_x = actorx->world.position.x;
+    cos_val = cos_s(angle);
+    pos_y = actorx->world.position.y;
+    pos_z = actorx->world.position.z;
+
+    Common_Get(door_data).exit_position.x = (s16)(pos_x - 40.0f * sin_val);
+    Common_Get(door_data).exit_position.y = (s16)pos_y;
+    Common_Get(door_data).exit_position.z = (s16)(pos_z - 40.0f * cos_val);
+    Common_Get(door_data).door_actor_name = 0x5827;
+    Common_Get(door_data).wipe_type = 1;
+
+    mBGMPsComp_make_ps_wipe(0x2168);
+
+done:
+    if (state_p != NULL) {
+        *state_p = 1;
+    }
+}
+
+/* Deluxe: Angle2FgP - compute position offset by angle and get field grid pointer */
+static mActor_name_t* Player_actor_Angle2FgP(xyz_t pos, s16 angle, int* bx, int* bz, int* ut_x, int* ut_z) {
+    pos.x += 40.0f * sin_s(angle);
+    pos.z += 40.0f * cos_s(angle);
+
+    mFI_Wpos2BkandUtNuminBlock_ref(bx, bz, ut_x, ut_z, &pos);
+    return mFI_GetUnitFG(pos);
+}
+
+/* Deluxe: Make_Water_Effect - spawn water splash particles */
+static void Player_actor_Make_Water_Effect(const xyz_t* pos, GAME* game) {
+    xyz_t effect_pos;
+    int i;
+
+    for (i = 0; i < 8; i++) {
+        effect_pos.x = pos->x + 40.0f * (fqrand() - 0.5f);
+        effect_pos.y = pos->y + (5.0f * (fqrand() - 0.5f) + 30.0f);
+        effect_pos.z = pos->z + 40.0f * (fqrand() - 0.5f);
+
+        eEC_CLIP->effect_make_proc(0x84, effect_pos, 2, 0,
+                                   game, 0xFFFF, 1, 0);
+    }
+}
+
+/* Deluxe: Water_Single_Flower - water a single flower tile */
+static void Player_actor_Water_Single_Flower(const xyz_t* pos, s16 angle, GAME* game) {
+    int bx;
+    int bz;
+    int ut_x;
+    int ut_z;
+    xyz_t wpos;
+    xyz_t center_pos;
+    mActor_name_t* fg_p;
+
+    wpos = *pos;
+    fg_p = Player_actor_Angle2FgP(wpos, angle, &bx, &bz, &ut_x, &ut_z);
+
+    if (fg_p != NULL) {
+        mActor_name_t item = *fg_p;
+
+        if ((item >= 0x83C && item <= 0x84D) ||
+            (item >= 0x86A && item <= 0x875) ||
+            (item >= 0x888 && item <= 0x892)) {
+            mFI_SetWateredFlowerOn(bx, bz, ut_x, ut_z);
+            bg_item_common_water_flower(bx, bz, ut_x, ut_z);
+            mFI_BkandUtNum2CenterWpos(&center_pos, bx, bz, ut_x, ut_z);
+
+            center_pos.y = mCoBG_GetBgY_OnlyCenter_FromWpos(center_pos, 0.0f);
+
+            Player_actor_Make_Water_Effect(&center_pos, game);
+        }
+    }
+}
+
+/* Deluxe: Water_3x3_Flower - water a 3x3 grid of flower tiles */
+static void Player_actor_Water_3x3_Flower(const xyz_t* pos, s16 angle, GAME* game) {
+    f32 sin_a;
+    f32 cos_a;
+    f32 base_x;
+    f32 base_z;
+    f32 base_y;
+    int dx;
+    int dz;
+    xyz_t wpos;
+    xyz_t center_pos;
+    int bx;
+    int bz;
+    int ut_x;
+    int ut_z;
+
+    sin_a = sin_s(angle);
+    cos_a = cos_s(angle);
+    base_x = pos->x + 40.0f * sin_a;
+    base_y = pos->y;
+    base_z = pos->z + 40.0f * cos_a;
+
+    for (dx = -1; dx <= 1; dx++) {
+        f32 dx_offset = 40.0f * (f32)dx;
+        for (dz = -1; dz <= 1; dz++) {
+            f32 dz_offset = 40.0f * (f32)dz;
+            mActor_name_t* fg_p;
+
+            wpos.x = base_x + (dz_offset * cos_a - dx_offset * sin_a);
+            wpos.y = base_y;
+            wpos.z = base_z + (dz_offset * sin_a + dx_offset * cos_a);
+
+            fg_p = mFI_GetUnitFG(wpos);
+
+            if (fg_p != NULL) {
+                mActor_name_t item = *fg_p;
+
+                if ((item >= 0x83C && item <= 0x84D) ||
+                    (item >= 0x86A && item <= 0x875) ||
+                    (item >= 0x888 && item <= 0x892)) {
+                    mFI_Wpos2BkandUtNuminBlock_ref(&bx, &bz, &ut_x, &ut_z, &wpos);
+                    mFI_SetWateredFlowerOn(bx, bz, ut_x, ut_z);
+
+                    /* Withered red turnips (0x88E) become normal (0x892) */
+                    if (item == 0x88E) {
+                        mFI_SetFG_common(0x892, wpos, 1);
+                    }
+
+                    bg_item_common_water_flower(bx, bz, ut_x, ut_z);
+                    mFI_BkandUtNum2CenterWpos(&center_pos, bx, bz, ut_x, ut_z);
+                    center_pos.y = mCoBG_GetBgY_OnlyCenter_FromWpos(center_pos, 0.0f);
+                    Player_actor_Make_Water_Effect(&center_pos, game);
+                }
+            }
+        }
+    }
+}
+
+/* Deluxe: Get_Random_Mush_Item - pick a random mushroom furniture item */
+/* 10% chance to pick an uncollected item first, else random from full table */
+static mActor_name_t Player_actor_Get_Random_Mush_Item(void) {
+    static const u16 mush_items[] = {
+        0x350E, 0x3512, 0x3642, 0x3646, 0x364A, 0x364E,
+        0x3652, 0x3656, 0x365A, 0x365E, 0x274A, 0x264A,
+    };
+    mActor_name_t result = 0;
+    int rnd;
+    int uncollected_mask;
+    int uncollected_count;
+    int i;
+    int pick;
+
+    rnd = (int)(fqrand() * 100.0f);
+    if (rnd < 10) {
+        uncollected_mask = 0;
+        uncollected_count = 0;
+
+        for (i = 0; i < 12; i++) {
+            if (mSP_CollectCheck(mush_items[i]) == 0) {
+                uncollected_count++;
+                uncollected_mask |= (1 << i);
+            }
+        }
+
+        if (uncollected_count > 0) {
+            pick = (int)(fqrand() * (f32)uncollected_count);
+
+            for (i = 0; i < 12; i++) {
+                if (uncollected_mask & 1) {
+                    if (pick == 0) {
+                        result = mush_items[i];
+                        break;
+                    }
+                    pick--;
+                }
+                uncollected_mask >>= 1;
+            }
+        }
+    }
+
+    if (result == 0) {
+        result = mush_items[(int)(fqrand() * 12.0f)];
+    }
+
+    return result;
+}
+
+/* Deluxe: Check_reflect - check if player is in reflect state with animation past threshold */
+static int Player_actor_Check_reflect(GAME* game, xyz_t* pos) {
+    int main_idx;
+    PLAYER_ACTOR* player;
+
+    main_idx = mPlib_get_player_actor_main_index(game);
+
+    /* Check swing axe (index 0x27) with frame 15.0 */
+    if (main_idx == mPlayer_INDEX_SWING_AXE) {
+        player = GET_PLAYER_ACTOR_GAME(game);
+        if (Player_actor_Check_AnimationFrame(&player->keyframe0.frame_control, 15.0f)) {
+            if (pos != NULL) {
+                pos->x = player->axe_pos.x;
+                pos->y = player->axe_pos.y;
+                pos->z = player->axe_pos.z;
+            }
+            return TRUE;
+        }
+    }
+    /* Check reflect scoop (index 0x3C) with frame 13.0 */
+    else if (main_idx == mPlayer_INDEX_REFLECT_SCOOP) {
+        player = GET_PLAYER_ACTOR_GAME(game);
+        if (Player_actor_Check_AnimationFrame(&player->keyframe0.frame_control, 13.0f)) {
+            if (pos != NULL) {
+                pos->x = player->axe_pos.x;
+                pos->y = player->axe_pos.y;
+                pos->z = player->axe_pos.z;
+            }
+            return TRUE;
+        }
+    }
+
+    /* Default: clear pos to zero */
+    if (pos != NULL) {
+        pos->x = 0.0f;
+        pos->y = 0.0f;
+        pos->z = 0.0f;
+    }
+    return FALSE;
+}
+
+/* Deluxe: TryPutawayTool - put away currently held tool */
+static void TryPutawayTool(GAME* game) {
+    Private_c* priv;
+    mActor_name_t held_item;
+    int slot;
+
+    priv = Common_Get(now_private);
+    held_item = priv->equipment;
+
+    if (held_item == 0) {
+        return;
+    }
+
+    slot = mPr_GetPossessionItemIdx(priv, 0);
+
+    /* If no empty slot and item is not a tool (0x2224-0x222B), play error sound */
+    if (slot == -1) {
+        if (held_item >= 0x2224 && held_item <= 0x222B) {
+            /* Tools don't need a slot - fall through */
+        } else {
+            sAdo_SysTrgStart(0x100A);
+            return;
+        }
+    }
+
+    /* If item is NOT a tool, store it back in inventory */
+    if (!(held_item >= 0x2224 && held_item <= 0x222B)) {
+        mPr_SetPossessionItem(priv, slot, held_item, 0);
+    }
+
+    /* Clear equipped item and request putin animation */
+    priv->equipment = 0;
+    Player_actor_request_main_putin_item(game, 0x25);
+}
+
+/* Deluxe: check_and_switch_tool - handle D-pad tool switching */
+static void Player_actor_check_and_switch_tool(GAME* game) {
+    PLAYER_ACTOR* player;
+    int field_id;
+    int item_kind;
+
+    player = GET_PLAYER_ACTOR_GAME(game);
+    field_id = mFI_GetFieldId();
+
+    /* Don't switch tools in certain conditions */
+    if ((field_id & 0xF000) != 0) {
+        return;
+    }
+    if (((u8*)player)[0x1F59] != 0) {
+        return;
+    }
+    if (((u8*)player)[0x1DF4] != 0) {
+        return;
+    }
+    if (((u8*)player)[0x1DF0] != 0) {
+        return;
+    }
+
+    /* Only allow in certain main indices (7-10 = wait/walk/run/dash) */
+    item_kind = player->prev_main_index;
+    if (item_kind >= 11 || item_kind < 7) {
+        return;
+    }
+
+    /* Don't allow in demo modes */
+    if (Player_actor_Check_is_demo_mode(item_kind) != 0) {
+        return;
+    }
+    if (Player_actor_Check_is_demo_mode(player->requested_main_index_priority) != 0) {
+        return;
+    }
+
+    /* Check D-pad left (0x200) */
+    if (chkTrigger(0x200)) {
+        TrySwitchToolSlot(game, -1);
+        return;
+    }
+    /* Check D-pad right (0x100) */
+    if (chkTrigger(0x100)) {
+        TrySwitchToolSlot(game, 1);
+        return;
+    }
+    /* Check D-pad down (0x400) */
+    if (chkTrigger(0x400)) {
+        TryPutawayTool(game);
+    }
+}
+
+/* Deluxe: Check_player_sunburn_date_OK - check if date is in summer sunburn range */
+/* July 16+ (month 7, day >= 16), all of August (month 8), September 1-15 (month 9, day <= 15) */
+extern int Player_actor_Check_player_sunburn_date_OK(int month, int day) {
+    if (month == 7) {
+        if (day < 16) {
+            return 0;
+        }
+        return 1;
+    }
+    if (month == 8) {
+        return 1;
+    }
+    if (month == 9) {
+        if (day > 15) {
+            return 0;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* Deluxe: Check_main_index_able_pitfall_secretbase - check if current main index allows pitfall to secretbase */
+static int Player_actor_Check_main_index_able_pitfall_secretbase(ACTOR* actorx) {
+    static const s8 able_table[] = {
+        0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    };
+    PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
+    int idx = player->prev_main_index;
+    int in_range = 0;
+
+    if (idx >= 0 && idx < 127) {
+        in_range = 1;
+    }
+
+    if ((u8)in_range != 0) {
+        return (s8)able_table[idx];
+    }
+
+    return 0;
+}
+
+/* Deluxe: SetSound_Throw_money_JP - play osaisen sound at frame 41.0 */
+static void Player_actor_SetSound_Throw_money_JP(ACTOR* actorx) {
+    PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
+
+    if (Player_actor_Check_AnimationFrame(&player->keyframe0.frame_control, 41.0f)) {
+        Player_actor_sound_osaisen(actorx);
+    }
+}
+
+/* Deluxe: ShouldConsumeAForBoard - check if A button should be consumed for bulletin board */
+extern int Player_actor_ShouldConsumeAForBoard(GAME* game) {
+    PLAYER_ACTOR* player;
+    GAME_PLAY* play;
+    ACTOR* collided;
+
+    player = GET_PLAYER_ACTOR_GAME(game);
+    if (player == NULL) {
+        return 0;
+    }
+
+    if (!chkTrigger(0x8000)) {
+        return 0;
+    }
+
+    if (!mPlib_able_submenu_type1(game)) {
+        return 0;
+    }
+
+    /* Check that the player is in a position to interact */
+    collided = player->col_pipe.collision_obj.collided_actor;
+    if (collided != NULL) {
+        return 0;
+    }
+
+    /* Check actor ID for bulletin board (0x10 = sign, 0x0D = board) */
+    if (((u8*)&player->actor_class)[0x13BC] == 0) {
+        return 0;
+    }
+
+    {
+        u8 board_type = *(u8*)(((u8*)&player->actor_class) + 0x13BC);
+        if (board_type >= 0x10) {
+            if (board_type < 0x0D) {
+                return 0;
+            }
+        } else {
+            return 0;
+        }
+    }
+
+    /* Check if player's angle is close to board's angle (within 0x4000 = 90 degrees) */
+    {
+        s16 angle = player->actor_class.shape_info.rotation.y;
+        s16 offset = angle + (s16)0x8000;
+        s16 diff = offset - 0x2000;
+        int abs_diff;
+
+        if (diff < 0) {
+            abs_diff = -diff;
+        } else {
+            abs_diff = diff;
+        }
+
+        if (abs_diff > 0x4000) {
+            return 0;
+        }
+
+        return 1;
+    }
+}
+
+/* Deluxe: check_place_recent_design - place design pattern on ground with A+L */
+static void Player_actor_check_place_recent_design(void) {
+    PLAYER_ACTOR* player;
+    int field_id;
+    int main_idx;
+    xyz_t wpos;
+    mActor_name_t* fg_p;
+    int ut_x;
+    int ut_z;
+    mActor_name_t design_item;
+
+    field_id = mFI_GetFieldId();
+    if ((field_id & 0xF000) != 0) {
+        return;
+    }
+
+    player = GET_PLAYER_ACTOR_NOW();
+    main_idx = player->prev_main_index;
+
+    /* Only allow during wait (7), walk (8), or run (9) */
+    if ((u32)(main_idx - 7) <= 1) {
+        /* ok */
+    } else if (main_idx == 9) {
+        /* ok */
+    } else {
+        return;
+    }
+
+    /* Check Z held + D-Up triggered to place design */
+    if (!chkButton(BUTTON_Z)) {
+        return;
+    }
+    if (!chkTrigger(BUTTON_DUP)) {
+        return;
+    }
+
+    /* Check if tile in front is empty */
+    wpos = player->actor_class.world.position;
+    fg_p = mFI_GetUnitFG(wpos);
+    if (fg_p == NULL) {
+        sAdo_SysTrgStart(0x0A);
+        return;
+    }
+    if (*fg_p != 0) {
+        sAdo_SysTrgStart(0x0A);
+        return;
+    }
+
+    /* Check design slot is valid (not slot 4 = unable) */
+    if (l_last_design_no == 4) {
+        sAdo_SysTrgStart(0x0A);
+        return;
+    }
+
+    /* Check if on island - can't place designs there */
+    if (mFI_CheckInIsland() != 0) {
+        sAdo_SysTrgStart(0x0A);
+        return;
+    }
+
+    /* Calculate design item name from slot index */
+    design_item = (mActor_name_t)(0xB000 + ((u32)l_last_design_no << 3));
+
+    /* Get unit coordinates for placement */
+    mFI_Wpos2UtNum(&ut_x, &ut_z, wpos);
+
+    /* Try to place the design */
+    if (aDS_place(ut_x, ut_z, (u8)l_last_design_no) != 0) {
+        /* Place succeeded - set the field grid item */
+        mFI_SetFG_common(design_item, player->actor_class.world.position, 1);
+        sAdo_OngenTrgStart(0x2A, &player->actor_class.world.position);
+    } else {
+        sAdo_SysTrgStart(0x0A);
+    }
+}
+
+/* Deluxe: check_remove_design - remove design pattern from ground with Z+B */
+static void Player_actor_check_remove_design(void) {
+    PLAYER_ACTOR* player;
+    int field_id;
+    int main_idx;
+    xyz_t wpos;
+    mActor_name_t* fg_p;
+    int ut_x;
+    int ut_z;
+
+    field_id = mFI_GetFieldId();
+    if ((field_id & 0xF000) != 0) {
+        return;
+    }
+
+    player = GET_PLAYER_ACTOR_NOW();
+    main_idx = player->prev_main_index;
+
+    /* Only allow during wait (7), walk (8), or run (9) */
+    if ((u32)(main_idx - 7) <= 1) {
+        /* ok */
+    } else if (main_idx == 9) {
+        /* ok */
+    } else {
+        return;
+    }
+
+    /* Check Z held (0x2000) and B triggered (0x4000) */
+    if (!chkButton(BUTTON_Z)) {
+        return;
+    }
+    if (!chkTrigger(BUTTON_B)) {
+        return;
+    }
+
+    /* Check if player is on a design tile */
+    wpos = player->actor_class.world.position;
+    fg_p = mFI_GetUnitFG(wpos);
+    if (fg_p == NULL) {
+        sAdo_SysTrgStart(0x0A);
+        return;
+    }
+
+    /* Check if tile is a design (0xB000 range) */
+    if ((*fg_p & 0xF000) != 0xB000) {
+        sAdo_SysTrgStart(0x0A);
+        return;
+    }
+
+    /* Check if on island */
+    if (mFI_CheckInIsland() != 0) {
+        sAdo_SysTrgStart(0x0A);
+        return;
+    }
+
+    /* Get unit coordinates and remove */
+    mFI_Wpos2UtNum(&ut_x, &ut_z, wpos);
+    if (aDS_remove(ut_x, ut_z) != 0) {
+        mFI_SetFG_common(EMPTY_NO, player->actor_class.world.position, 1);
+        sAdo_OngenTrgStart(0x2B, &player->actor_class.world.position);
+    } else {
+        sAdo_SysTrgStart(0x0A);
+    }
+}
+
+/* Deluxe: check_fold_paper_airplane - fold equipped stationery into a paper airplane
+ * Triggered with Z + D-Down while holding a paper/stationery item */
+static void Player_actor_check_fold_paper_airplane(void) {
+    PLAYER_ACTOR* player;
+    Private_c* priv;
+    int main_idx;
+    mActor_name_t equipped;
+
+    player = GET_PLAYER_ACTOR_NOW();
+    main_idx = player->prev_main_index;
+
+    /* Only allow during wait (7), walk (8), or run (9) */
+    if ((u32)(main_idx - 7) <= 1) {
+        /* ok */
+    } else if (main_idx == 9) {
+        /* ok */
+    } else {
+        return;
+    }
+
+    /* Check Z held + D-Down triggered to fold paper */
+    if (!chkButton(BUTTON_Z)) {
+        return;
+    }
+    if (!chkTrigger(BUTTON_DDOWN)) {
+        return;
+    }
+
+    priv = Common_Get(now_private);
+    if (priv == NULL) {
+        return;
+    }
+
+    /* Check if a paper/stationery item is equipped */
+    equipped = priv->equipment;
+    if (!ITEM_IS_PAPER(equipped)) {
+        sAdo_SysTrgStart(0x0A); /* error sound */
+        return;
+    }
+
+    /* Convert the equipped stationery into a paper airplane */
+    priv->equipment = ITM_PAPER_AIRPLANE;
+    sAdo_OngenTrgStart(0x2A, &player->actor_class.world.position); /* success sound */
+}
+
+/* Deluxe: CheckController_forSitdown_outside - check if player can sit on outdoor furniture */
+extern int Player_actor_CheckController_forSitdown_outside(PLAYER_ACTOR* player, GAME* game) {
+    static const f32 corners[][4] = {
+        { -20.0f, -20.0f, 20.0f, -20.0f },
+        { 20.0f, 20.0f, -20.0f, 20.0f },
+        { -20.0f, 20.0f, -20.0f, -20.0f },
+        { 20.0f, -20.0f, 20.0f, 20.0f },
+    };
+    int field_id;
+    xyz_t anchor_pos;
+    xyz_t player_pos;
+    xyz_t start_pos;
+    xyz_t end_pos;
+    int i;
+    s16 angle;
+    u16 angle_offset;
+
+    if (mEv_CheckTitleDemo() > 0) {
+        return 0;
+    }
+
+    field_id = mFI_GetFieldId();
+    if ((field_id & 0xF000) != 0) {
+        return 0;
+    }
+
+    /* Check speed threshold (must be nearly stopped) */
+    if (player->actor_class.speed >= 0.1f) {
+        /* Check if there's an object we can sit on */
+        if (player->item_in_front == 0) {
+            /* Check the object type at the collision point */
+            {
+                u8* obj = (u8*)player->item_in_front;
+                u8 obj_type;
+
+                if (obj == NULL) {
+                    goto no_sit;
+                }
+
+                obj_type = obj[0];
+                if (obj_type == 2) {
+                    u8 sub = (obj[3] >> 5) & 7;
+                    if (sub == 3 || sub == 4) {
+                        goto can_check;
+                    }
+                    goto no_sit;
+                } else if (obj_type == 4 || obj_type == 5) {
+                    goto can_check;
+                }
+                goto no_sit;
+            }
+        }
+can_check:
+        return 0;
+no_sit:
+        return 0;
+    }
+
+    /* Get the furniture anchor position */
+    anchor_pos.x = player->forward_ut_pos.x;
+    anchor_pos.y = player->forward_ut_pos.y;
+    anchor_pos.z = player->forward_ut_pos.z;
+
+    player_pos = player->actor_class.world.position;
+
+    /* Test line segments to check if player can reach the furniture */
+    for (i = 0; i < 4; i++) {
+        start_pos.x = anchor_pos.x + corners[i][0];
+        start_pos.z = anchor_pos.z + corners[i][1];
+        start_pos.y = player_pos.y;
+
+        end_pos.x = anchor_pos.x + corners[i][2];
+        end_pos.z = anchor_pos.z + corners[i][3];
+        end_pos.y = player_pos.y;
+
+        if (mCoBG_CheckLineSegmentIntersection_XZ(&start_pos, &end_pos, &anchor_pos, &player_pos) != 0) {
+            /* Determine sit direction from player angle */
+            angle = player->actor_class.shape_info.rotation.y;
+            angle_offset = (u16)(angle - 0x2000);
+
+            if (angle_offset > 0xC000) {
+                /* facing right (direction 2) */
+                *(u8*)((u8*)player + 0x13B1) = 2;
+            } else if (angle_offset == 0 || angle_offset <= 0x4000) {
+                /* facing forward (direction 3) */
+                *(u8*)((u8*)player + 0x13B1) = 3;
+            } else if (angle_offset > 0x4000 && angle_offset <= 0x8000) {
+                /* facing left (direction 0) */
+                *(u8*)((u8*)player + 0x13B1) = 0;
+            } else {
+                /* facing back (direction 1) */
+                *(u8*)((u8*)player + 0x13B1) = 1;
+            }
+
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+#endif /* VERSION >= VER_DELUXE */

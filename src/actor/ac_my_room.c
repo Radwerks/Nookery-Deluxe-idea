@@ -469,6 +469,102 @@ static void aMR_SaveHaniwaStepData(MY_ROOM_ACTOR* my_room) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+extern void aMR_UpdateMusicPlayerIdx(MY_ROOM_ACTOR* my_room) {
+    FTR_ACTOR* ftr_actor = l_aMR_work.ftr_actor_list;
+    u8* used = l_aMR_work.used_list;
+    int i;
+    int found = FALSE;
+
+    for (i = 0; i < l_aMR_work.list_size; i++) {
+        if (*used) {
+            aFTR_PROFILE* profile = aMR_GetFurnitureProfile(ftr_actor->name);
+
+            if (aFTR_CHECK_INTERACTION(profile->interaction_type, aFTR_INTERACTION_TYPE_MUSIC_DISK)) {
+                if (ftr_actor->switch_bit == TRUE && my_room->bgm_info.active_ftr_actor == ftr_actor) {
+                    found = TRUE;
+                    break;
+                }
+            }
+        }
+
+        ftr_actor++;
+        used++;
+    }
+
+    if (found == FALSE) {
+        my_room->bgm_info.active_flag = FALSE;
+        my_room->bgm_info.active_ftr_actor = NULL;
+    }
+}
+
+extern void aMR_SearchFG4MDTracksAndPlay(MY_ROOM_ACTOR* my_room) {
+    FTR_ACTOR* ftr_actor = l_aMR_work.ftr_actor_list;
+    u8* used = l_aMR_work.used_list;
+    int i;
+
+    for (i = 0; i < l_aMR_work.list_size; i++) {
+        if (*used) {
+            aFTR_PROFILE* profile = aMR_GetFurnitureProfile(ftr_actor->name);
+
+            if (aFTR_CHECK_INTERACTION(profile->interaction_type, aFTR_INTERACTION_TYPE_MUSIC_DISK)) {
+                if (ftr_actor->switch_bit == TRUE) {
+                    if (ftr_actor->items[0] >= ITM_MINIDISK_START && ftr_actor->items[0] < ITM_MINIDISK_END) {
+                        int music_idx = (mActor_name_t)(ftr_actor->items[0] - ITM_MINIDISK_START);
+
+                        aMR_ReserveBgm((ACTOR*)my_room, music_idx, ftr_actor, 0);
+                        aMR_ChangeMDBgm((ACTOR*)my_room, ftr_actor);
+                    }
+                    break;
+                }
+            }
+        }
+
+        ftr_actor++;
+        used++;
+    }
+}
+
+extern int aMR_FtrId2MoveBgRegist(int ftr_id) {
+    FTR_ACTOR* ftr_actor = l_aMR_work.ftr_actor_list;
+    u8* used = l_aMR_work.used_list;
+    int i;
+
+    if (ftr_id >= 0 && ftr_id < l_aMR_work.list_size) {
+        ftr_actor = &l_aMR_work.ftr_actor_list[ftr_id];
+
+        if (l_aMR_work.used_list[ftr_id]) {
+            aFTR_PROFILE* profile = aMR_GetFurnitureProfile(ftr_actor->name);
+
+            if (aFTR_CHECK_INTERACTION(profile->interaction_type, aFTR_INTERACTION_TYPE_MUSIC_DISK)) {
+                if (ftr_actor->switch_bit == TRUE) {
+                    return TRUE;
+                }
+            }
+        }
+    }
+
+    return FALSE;
+}
+
+extern void aMR_MsgControlOwnerOpenStorage(ACTOR* actorx, GAME* game) {
+    MY_ROOM_ACTOR* my_room = (MY_ROOM_ACTOR*)actorx;
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (mMsg_Check_MainNormalContinue(msg_p) == TRUE) {
+        switch (mChoice_GET_CHOSENUM()) {
+            case mChoice_CHOICE0:
+                my_room->requested_msg_type = aMR_MSG_STATE_OPEN_SUBMENU;
+                break;
+            case mChoice_CHOICE1:
+            default:
+                my_room->requested_msg_type = aMR_MSG_STATE_NONE;
+                break;
+        }
+    }
+}
+#endif /* VERSION >= VER_DELUXE */
+
 static void aMR_SaveOneFtrSwitchData(mActor_name_t ftr_name, int ut_x, int ut_z, s16 layer, u64* switch_bit_table) {
     if (ITEM_IS_FTR(ftr_name)) {
         mActor_name_t name;

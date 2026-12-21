@@ -234,3 +234,25 @@ static void aSTA_actor_dt(ACTOR* actorx, GAME* game) {
 #include "../src/actor/ac_station_move.c_inc"
 #include "../src/actor/ac_station_draw.c_inc"
 #include "../src/actor/ac_station_clip.c_inc"
+
+#if VERSION >= VER_DELUXE
+extern void aSTM_give_live_md_talk(NPC_STATION_MASTER_ACTOR* master, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (mMsg_Check_MainNormalContinue(msg_p) == TRUE) {
+        switch (mChoice_GET_CHOSENUM()) {
+            case mChoice_CHOICE0:
+                if (master->melody_save != 0) {
+                    mActor_name_t md_item = (mActor_name_t)(ITM_MINIDISK_START + master->melody_save);
+                    mPr_SetFreePossessionItem(Common_Get(now_private), md_item, mPr_ITEM_COND_NORMAL);
+                    master->melody_save = 0;
+                }
+                aSTC_clip_change_talk_proc((ACTOR*)master, aSTM_TALK_END_WAIT);
+                break;
+            case mChoice_CHOICE1:
+                aSTC_clip_change_talk_proc((ACTOR*)master, aSTM_TALK_END_WAIT);
+                break;
+        }
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

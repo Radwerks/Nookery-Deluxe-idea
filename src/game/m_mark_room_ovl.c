@@ -3644,6 +3644,35 @@ static int mMkRm_MarkRoomOneFloor(mActor_name_t** layer_ut_info, int room_size, 
     return points;
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: get clean points for a room — simplified evaluation (188B) */
+extern int mMkRm_GetCleanPoints(u16 room_size, int wall_num, int floor_num, int player_no) {
+    int points = 0;
+    mActor_name_t* layer_ut_info[2];
+
+    if (player_no < PLAYER_NUM) {
+        int house_no = mHS_get_arrange_idx(player_no) & 3;
+        mHm_hs_c* house = Save_GetPointer(homes[house_no]);
+        int ut_max = mMkRm_unit_max_table[room_size];
+
+        layer_ut_info[0] = house->floors[0].layer_main.items[0];
+        layer_ut_info[1] = house->floors[0].layer_secondary.items[0];
+
+        mRmTp_MakeFtrNoTable(ftr_fg_table1, layer_ut_info[0]);
+        mRmTp_MakeFtrNoTable(ftr_fg_table2, layer_ut_info[1]);
+        mMkRm_InitData(layer_ut_info, ut_max);
+
+        mMkRm_EvaluateBasePoint(&points, layer_ut_info, ut_max, wall_num, floor_num);
+        mMkRm_EvaluateLetsClean(&points, layer_ut_info, ut_max);
+        mMkRm_ForbidMinusPoint(&points);
+    }
+
+    return points;
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 extern int mMkRm_MarkRoomOvl(int player_no) {
     static u8 series_name[mIN_ITEM_NAME_LEN] = "                ";
 
@@ -3669,10 +3698,18 @@ extern int mMkRm_MarkRoomOvl(int player_no) {
             layer_ut_info[0] = house->floors[mHm_ROOM_UPPER].layer_main.items[0];
             layer_ut_info[1] = house->floors[mHm_ROOM_UPPER].layer_secondary.items[0];
 
+#if VERSION >= VER_DELUXE
+            /* Deluxe: expanded upstairs evaluated as large room */
+            points += mMkRm_MarkRoomOneFloor(
+                layer_ut_info, mHm_ROOMTYPE_LARGE, house->floors[mHm_ROOM_UPPER].wall_floor.wallpaper_idx,
+                house->floors[mHm_ROOM_UPPER].wall_floor.flooring_idx, &base_recommendation, &theme_recommendation,
+                series_name, mMkRm_UPPER_EVALUATION);
+#else
             points += mMkRm_MarkRoomOneFloor(
                 layer_ut_info, mHm_ROOMTYPE_MEDIUM, house->floors[mHm_ROOM_UPPER].wall_floor.wallpaper_idx,
                 house->floors[mHm_ROOM_UPPER].wall_floor.flooring_idx, &base_recommendation, &theme_recommendation,
                 series_name, mMkRm_UPPER_EVALUATION);
+#endif
         }
 
         mMkRm_SendMarkLetter(house, points, house->size_info.size, series_name, base_recommendation,

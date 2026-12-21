@@ -134,6 +134,12 @@ static void Player_actor_Set_start_refuse(ACTOR* actorx, GAME* game) {
         FALSE,
         FALSE,
         FALSE,
+
+#if VERSION >= VER_DELUXE
+        /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+        FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
         FALSE,
         FALSE,
     };
@@ -274,6 +280,12 @@ static void Player_actor_Set_address_able_display(ACTOR* actorx) {
         mPlayer_ADDRESSABLE_FALSE_TALKING,
         mPlayer_ADDRESSABLE_FALSE_TALKING,
         mPlayer_ADDRESSABLE_FALSE_TALKING,
+
+#if VERSION >= VER_DELUXE
+        /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+        0, 0, 0, 0, 0, 0, 0, 0,
+#endif
+
         mPlayer_ADDRESSABLE_FALSE_TALKING,
         mPlayer_ADDRESSABLE_FALSE_TALKING,
     };
@@ -436,6 +448,12 @@ static void Player_actor_SetupShadow(ACTOR* actorx) {
             mPlayer_SHADOW_TYPE_NONE,
             mPlayer_SHADOW_TYPE_NORMAL,
             mPlayer_SHADOW_TYPE_NORMAL,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            0, 0, 0, 0, 0, 0, 0, 0,
+#endif
+
             mPlayer_SHADOW_TYPE_NORMAL,
             mPlayer_SHADOW_TYPE_NORMAL,
         };
@@ -575,6 +593,12 @@ static void Player_actor_SetupSpeedF(ACTOR* actorx) {
             FALSE,
             FALSE,
             FALSE,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
             FALSE,
             FALSE,
             TRUE,
@@ -723,6 +747,16 @@ static int Player_actor_Get_SetupRequestMainIndexPriority(int main_index) {
             mPlayer_REQUEST_PRIORITY_34,
             mPlayer_REQUEST_PRIORITY_34,
             mPlayer_REQUEST_PRIORITY_33,
+
+#if VERSION >= VER_DELUXE
+            /* READY_SECRETBASE, FALL_SECRETBASE, STRUGGLE_SECRETBASE,
+             * WATER_FLOWER, NOTICE_MUSH_FTR, PULL_CRACKER,
+             * THROW_AIRPLANE, TWITCH_CATCH */
+            mPlayer_REQUEST_PRIORITY_19, mPlayer_REQUEST_PRIORITY_19, mPlayer_REQUEST_PRIORITY_19,
+            mPlayer_REQUEST_PRIORITY_19, mPlayer_REQUEST_PRIORITY_19, mPlayer_REQUEST_PRIORITY_19,
+            mPlayer_REQUEST_PRIORITY_19, mPlayer_REQUEST_PRIORITY_31,
+#endif
+
         };
         // clang-format on
 
@@ -874,6 +908,16 @@ static void Player_actor_SettleRequestMainIndexPriority(ACTOR* actorx) {
             mPlayer_REQUEST_PRIORITY_0,
             mPlayer_REQUEST_PRIORITY_0,
             mPlayer_REQUEST_PRIORITY_NONE,
+
+#if VERSION >= VER_DELUXE
+            /* READY_SECRETBASE, FALL_SECRETBASE, STRUGGLE_SECRETBASE,
+             * WATER_FLOWER, NOTICE_MUSH_FTR, PULL_CRACKER,
+             * THROW_AIRPLANE, TWITCH_CATCH */
+            mPlayer_REQUEST_PRIORITY_0, mPlayer_REQUEST_PRIORITY_NONE, mPlayer_REQUEST_PRIORITY_0,
+            mPlayer_REQUEST_PRIORITY_0, mPlayer_REQUEST_PRIORITY_0, mPlayer_REQUEST_PRIORITY_0,
+            mPlayer_REQUEST_PRIORITY_0, mPlayer_REQUEST_PRIORITY_0,
+#endif
+
         };
         // clang-format on
 
@@ -1097,6 +1141,12 @@ static void Player_actor_SetupTextureAnimation(ACTOR* actorx) {
             mPlayer_SETUP_TEXTURE_ANIMATION_NONE,
             mPlayer_SETUP_TEXTURE_ANIMATION_EYE | mPlayer_SETUP_TEXTURE_ANIMATION_MOUTH,
             mPlayer_SETUP_TEXTURE_ANIMATION_NONE,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            0, 0, 0, 0, 0, 0, 0, 0,
+#endif
+
             mPlayer_SETUP_TEXTURE_ANIMATION_NONE,
             mPlayer_SETUP_TEXTURE_ANIMATION_MOUTH,
             mPlayer_SETUP_TEXTURE_ANIMATION_EYE | mPlayer_SETUP_TEXTURE_ANIMATION_MOUTH,
@@ -1284,6 +1334,12 @@ static void Player_actor_SetupWeight(ACTOR* actorx) {
                 255,
                 255,
                 50,
+
+#if VERSION >= VER_DELUXE
+                /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+                50, 50, 50, 50, 50, 50, 50, 50,
+#endif
+
                 50,
                 50
             };
@@ -1343,6 +1399,12 @@ static void Player_actor_Setup_status_for_bee(ACTOR* actorx) {
             mPlayer_STATUS_FOR_BEE_WAIT,
             mPlayer_STATUS_FOR_BEE_WAIT,
             mPlayer_STATUS_FOR_BEE_WAIT,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            0, 0, 0, 0, 0, 0, 0, 0,
+#endif
+
             mPlayer_STATUS_FOR_BEE_WAIT,
             mPlayer_STATUS_FOR_BEE_WAIT,
             mPlayer_STATUS_FOR_BEE_WAIT,
@@ -1736,6 +1798,14 @@ static int Player_actor_CheckAbleMoveDemoWadeBoatBlock(ACTOR* actorx, s16 angle_
 }
 
 static void Player_actor_CorrectWadeBlockBorder(ACTOR* actorx) {
+
+#if VERSION >= VER_DELUXE
+    /* Free camera mode: don't confine player to acre boundaries */
+    if (mCD_FREE_CAMERA_MODE) {
+        return;
+    }
+#endif
+
     mCoBG_UniqueWallCheck(actorx, 18.0f, 0.0f);
 }
 
@@ -2895,6 +2965,17 @@ static int Player_actor_CheckPlayer_AbleOutItem(int main_index) {
             mPlayer_ABLE_ITEM_CAN_USE_ALL,
             mPlayer_ABLE_ITEM_CAN_USE_UMBRELLA,
             mPlayer_ABLE_ITEM_CAN_USE_UMBRELLA,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
         };
         // clang-format on
 
@@ -3159,6 +3240,12 @@ static int Player_actor_Check_is_demo_mode(int main_index) {
             TRUE,
             TRUE,
             TRUE,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
             TRUE,
             TRUE,
         };
@@ -3666,6 +3753,14 @@ static void Player_actor_Init_ScrollDemo_forWade_snowball(ACTOR* actorx) {
     Player_actor_request_main_wade_snowball_all(gamePT, player->request_wade_dir, &player->snowball_dist,
                                                 mPlayer_REQUEST_PRIORITY_2);
     mPlib_strength_request_main_wade_snowball_priority(gamePT);
+
+#if VERSION >= VER_DELUXE
+    /* Free camera mode: skip scroll demo entirely, let the player walk freely across acres */
+    if (mCD_FREE_CAMERA_MODE) {
+        return FALSE;
+    }
+#endif
+
 }
 
 static int Player_actor_Set_ScrollDemo_forWade(ACTOR* actorx, GAME* game, int npc_check_flag) {
@@ -4520,6 +4615,12 @@ static void Player_actor_cancel_request_change_proc_index_by_A_btn(ACTOR* actorx
                 FALSE,
                 FALSE,
                 FALSE,
+
+#if VERSION >= VER_DELUXE
+                /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+                FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
                 FALSE,
                 FALSE,
             };
@@ -6689,6 +6790,12 @@ static void Player_actor_check_pitfall(ACTOR* actorx, GAME* game) {
                FALSE,
                FALSE,
                FALSE,
+
+#if VERSION >= VER_DELUXE
+               /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+               0, 0, 0, 0, 0, 0, 0, 0,
+#endif
+
                FALSE,
                FALSE,
             };
@@ -6930,6 +7037,12 @@ static void Player_actor_Set_bgm_volume(ACTOR* actorx, int main_index) {
             mPlayer_BGM_VOLUME_MODE_NORMAL,
             mPlayer_BGM_VOLUME_MODE_NORMAL,
             mPlayer_BGM_VOLUME_MODE_NORMAL,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            0, 0, 0, 0, 0, 0, 0, 0,
+#endif
+
             mPlayer_BGM_VOLUME_MODE_NORMAL,
             mPlayer_BGM_VOLUME_MODE_NORMAL,
             mPlayer_BGM_VOLUME_MODE_NORMAL,
@@ -7474,6 +7587,12 @@ static int Player_actor_able_submenu_request_main_index(GAME* game) {
                 FALSE,
                 FALSE,
                 FALSE,
+
+#if VERSION >= VER_DELUXE
+                /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+                FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
                 FALSE,
                 FALSE,
             };
@@ -7805,6 +7924,12 @@ static int Player_actor_check_cancel_event_without_priority(GAME* game) {
             FALSE,
             FALSE,
             FALSE,
+
+#if VERSION >= VER_DELUXE
+            /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+            FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
             FALSE,
             FALSE,
         };
@@ -8060,6 +8185,14 @@ static void Player_actor_Check_player_sunburn_rankup(ACTOR* actorx) {
 static int Player_actor_Set_player_sunburn_rankdown(ACTOR* actorx) {
     PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
 
+#if VERSION >= VER_DELUXE
+    /* Skin tone locked by player selection — don't decay */
+    if (Now_Private->skin_tone_locked) {
+        player->player_sunburn_rankdown = FALSE;
+        return FALSE;
+    }
+#endif
+
     if (player->player_sunburn_rankdown != FALSE) {
         mPr_sunburn_c* sunburn = &Now_Private->sunburn;
         lbRTC_ymd_c now_date;
@@ -8094,6 +8227,14 @@ static int Player_actor_Set_player_sunburn_rankdown(ACTOR* actorx) {
 
 static int Player_actor_Set_player_sunburn_rankup(ACTOR* actorx) {
     PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
+
+#if VERSION >= VER_DELUXE
+    /* Skin tone locked by player selection — don't tan */
+    if (Now_Private->skin_tone_locked) {
+        player->player_sunburn_rankup = FALSE;
+        return FALSE;
+    }
+#endif
 
     if (player->player_sunburn_rankup != FALSE) {
         mPr_sunburn_c* sunburn = &Now_Private->sunburn;
@@ -8605,6 +8746,12 @@ static int Player_actor_check_able_change_camera_normal_index(ACTOR* actorx) {
                 FALSE,
                 FALSE,
                 FALSE,
+
+#if VERSION >= VER_DELUXE
+                /* VER_DELUXE: READY_SECRETBASE through TWITCH_CATCH */
+                FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+#endif
+
                 FALSE,
                 FALSE,
             };

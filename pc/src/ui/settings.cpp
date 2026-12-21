@@ -659,6 +659,9 @@ SettingsWindow::SettingsWindow()
                  localization::get("settings.gameplay.borderless_acres_help"));
         add_bool(left, right, current.enhancements.fastText, localization::get("settings.gameplay.fast_text"),
                  localization::get("settings.gameplay.fast_text_help"));
+        add_bool(left, right, current.enhancements.skipIntroChores,
+                 localization::get("settings.gameplay.skip_intro_chores"),
+                 localization::get("settings.gameplay.skip_intro_chores_help"));
         add_bool(left, right, current.enhancements.pillarboxNes, localization::get("settings.gameplay.nes_aspect"),
                  localization::get("settings.gameplay.nes_aspect_help"));
     });

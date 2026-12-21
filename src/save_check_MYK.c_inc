@@ -12,8 +12,11 @@
 static int sSC_CheckSaveData_Weather() {
     int weather = mEnv_SAVE_GET_WEATHER_TYPE(Save_Get(weather));
     int intensity = mEnv_SAVE_GET_WEATHER_INTENSITY(Save_Get(weather));
-
+#if VERSION >= VER_DELUXE
+    if (weather >= mEnv_WEATHER_NUM) {
+#else
     if (weather >= mEnv_WEATHER_LEAVES) {
+#endif
         mFRm_ERRORLINE(78);
         return sSC_MYK_ERR_WEATHER;
     } else if (intensity >= mEnv_WEATHER_INTENSITY_NUM) {

@@ -159,6 +159,14 @@ extern void sAdo_DeletePlussBridge();
 
 extern void sAdo_kazagurumaLevel(f32 level);
 
+extern void sAdo_ClearScheduledSfx(void);
+extern int sAdo_ScheduleSysTrg(u16 id, u16 delay);
+extern void sAdo_AudioFrame(void);
+extern void sAdo_FuushaOngenPos(u32 id, f32 level, const xyz_t* pos);
+extern void sAdo_OngenTrgStartAtTime(u16 id, f32 speed, const xyz_t* pos);
+extern u8 sAdo_GetSceneMode(void);
+extern void sAdo_FtrInstSeqRestart(void);
+
 #ifdef __cplusplus
 }
 #endif

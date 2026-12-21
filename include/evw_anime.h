@@ -81,6 +81,10 @@ extern void evw_anime_add_scroll_phase(GAME* game);
 extern void evw_anime_reset_scroll_phase();
 extern f64 evw_anime_get_scroll_phase();
 
+#if VERSION >= VER_DELUXE
+extern void Evw_Anime_Set_Param(GAME_PLAY* play, EVW_ANIME_DATA* evw_anime_data, u32 frame);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

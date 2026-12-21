@@ -223,6 +223,17 @@ enum {
     mPlayer_INDEX_DEMO_GET_GOLDEN_ITEM2,
     mPlayer_INDEX_DEMO_GET_GOLDEN_AXE_WAIT,
 
+#if VERSION >= VER_DELUXE
+    mPlayer_INDEX_READY_SECRETBASE,
+    mPlayer_INDEX_FALL_SECRETBASE,
+    mPlayer_INDEX_STRUGGLE_SECRETBASE,
+    mPlayer_INDEX_WATER_FLOWER,
+    mPlayer_INDEX_NOTICE_MUSH_FTR,
+    mPlayer_INDEX_PULL_CRACKER,
+    mPlayer_INDEX_THROW_AIRPLANE,
+    mPlayer_INDEX_TWITCH_CATCH,
+#endif
+
     mPlayer_INDEX_NUM
 };
 
@@ -566,6 +577,14 @@ enum {
     mPlayer_ITEM_KIND_FLOWER_FAN,
     mPlayer_ITEM_KIND_LEAF_FAN,
 
+#if VERSION >= VER_DELUXE
+    mPlayer_ITEM_KIND_WATERING_CAN,
+    mPlayer_ITEM_KIND_GOLD_WATERING_CAN,
+    mPlayer_ITEM_KIND_CRACKER,
+    mPlayer_ITEM_KIND_GOLD_SLINGSHOT,
+    mPlayer_ITEM_KIND_PAPER_AIRPLANE,
+#endif
+
     mPlayer_ITEM_KIND_NUM /* Are there more? */
 };
 
@@ -774,6 +793,10 @@ enum {
     mPlayer_GOLDEN_ITEM_TYPE_NET,
     mPlayer_GOLDEN_ITEM_TYPE_ROD,
     mPlayer_GOLDEN_ITEM_TYPE_SHOVEL,
+#if VERSION >= VER_DELUXE
+    mPlayer_GOLDEN_ITEM_TYPE_WATERING_CAN,
+    mPlayer_GOLDEN_ITEM_TYPE_SLINGSHOT,
+#endif
 
     mPlayer_GOLDEN_ITEM_TYPE_NUM
 };
@@ -990,6 +1013,12 @@ typedef struct player_request_demo_get_golden_item_s {
     int type;
 } mPlayer_request_demo_get_golden_item_c;
 
+typedef struct player_request_twitch_catch_s {
+    mActor_name_t item;
+    s16 catch_type;
+    u8 username[17];
+} mPlayer_request_twitch_catch_c;
+
 typedef struct player_request_walk_s {
     xyz_t pos;
     f32 morph_speed;
@@ -1123,6 +1152,9 @@ typedef struct player_request_reflect_axe_s {
 
 typedef struct player_request_notice_net_s {
     int already_collected;
+#if VERSION >= VER_DELUXE
+    int first_catch; /* Deluxe: TRUE if this species was never caught before */
+#endif
 } mPlayer_request_notice_net_c;
 
 typedef struct player_request_putaway_net_s {
@@ -1275,6 +1307,26 @@ typedef struct player_request_demo_geton_boat_wade_s {
     int dir;
     f32 border_ofs;
 } mPlayer_request_demo_geton_boat_wade_c;
+
+/* Deluxe request structs */
+typedef struct player_request_fall_secretbase_s {
+    f32 val;
+    int ival;
+} mPlayer_request_fall_secretbase_c;
+
+typedef struct player_request_water_flower_s {
+    xyz_t target_pos;
+    s16 target_angle;
+    int water_mode;
+} mPlayer_request_water_flower_c;
+
+typedef struct player_request_notice_mush_ftr_s {
+    xyz_t pos;
+    u16 item_no;
+    u16 ftr_no;
+    u8 block_x;
+    int priority;
+} mPlayer_request_notice_mush_ftr_c;
 
 typedef struct player_request_demo_getoff_boat_s {
     xyz_t pos;
@@ -1482,9 +1534,13 @@ typedef union {
     mPlayer_request_radio_exercise_c radio_exercise;
     mPlayer_request_demo_geton_boat_wade_c demo_geton_boat_wade;
     mPlayer_request_demo_getoff_boat_c demo_getoff_boat;
+    mPlayer_request_fall_secretbase_c fall_secretbase;
+    mPlayer_request_water_flower_c water_flower;
+    mPlayer_request_notice_mush_ftr_c notice_mush_ftr;
     mPlayer_request_takeout_item_c takeout_item;
     mPlayer_request_putin_item_c putin_item;
     mPlayer_request_knock_door_c knock_door;
+    mPlayer_request_twitch_catch_c twitch_catch;
     /* TODO: others? */
     // u8 force_size[72]; // TEMP
 } mPlayer_request_main_data;
@@ -1794,6 +1850,9 @@ typedef struct player_main_swing_net_s {
 typedef struct player_main_pull_net_s {
     f32 timer;
     int already_collected;
+#if VERSION >= VER_DELUXE
+    int first_catch; /* Deluxe: TRUE if this species was never caught before */
+#endif
 } mPlayer_main_pull_net_c;
 
 typedef struct player_main_stop_net_s {
@@ -1806,6 +1865,9 @@ typedef struct player_main_notice_net_s {
     int exchange_flag;
     int already_collected;
     int end_effect_flag;
+#if VERSION >= VER_DELUXE
+    int first_catch; /* Deluxe: TRUE if this species was never caught before */
+#endif
 } mPlayer_main_notice_net_c;
 
 typedef struct player_main_putaway_net_s {
@@ -1824,6 +1886,9 @@ typedef struct player_main_notice_rod_s {
     int exchange_flag;
     int already_collected;
     int end_effect_flag;
+#if VERSION >= VER_DELUXE
+    int first_catch; /* Deluxe: TRUE if this species was never caught before */
+#endif
 } mPlayer_main_notice_rod_c;
 
 typedef struct player_main_putaway_rod_s {
@@ -1953,6 +2018,19 @@ typedef struct player_main_demo_get_golden_item_s {
     int type;
 } mPlayer_main_demo_get_golden_item_c;
 
+typedef struct player_main_twitch_catch_s {
+    f32 timer;
+    int msg_mode;
+    mActor_name_t item;
+    s16 catch_type;
+    int got_item;
+    f32 scale;
+    u8 username[17];
+    int msg_buf_len;
+    int msg_injected;
+    ACTOR* display_actor;
+} mPlayer_main_twitch_catch_c;
+
 typedef struct player_main_demo_get_golden_axe_wait_s {
     f32 timer;
 } mPlayer_main_demo_get_golden_axe_wait_c;
@@ -1977,6 +2055,27 @@ typedef struct player_main_fall_s {
     f32 morph_speed;
     int flags;
 } mPlayer_main_turn_fall_c;
+
+/* Deluxe main state structs */
+typedef struct player_main_secretbase_s {
+    f32 val;
+    int ival;
+} mPlayer_main_secretbase_c;
+
+typedef struct player_main_water_flower_s {
+    xyz_t target_pos;
+    s16 target_angle;
+    int water_mode;
+} mPlayer_main_water_flower_c;
+
+typedef struct player_main_notice_mush_ftr_s {
+    int msg_mode;
+    xyz_t pos;
+    u16 item_no;
+    u16 ftr_no;
+    u8 block_x;
+    f32 timer;
+} mPlayer_main_notice_mush_ftr_c;
 
 typedef union {
     mPlayer_main_intro_c intro;
@@ -2058,6 +2157,10 @@ typedef union {
     mPlayer_main_balloon_c balloon;
     mPlayer_main_turn_dash_c turn_dash;
     mPlayer_main_turn_fall_c fall;
+    mPlayer_main_secretbase_c secretbase;
+    mPlayer_main_water_flower_c water_flower;
+    mPlayer_main_notice_mush_ftr_c notice_mush_ftr;
+    mPlayer_main_twitch_catch_c twitch_catch;
     u8 force_size[72]; // TEMP
 } mPlayer_main_data;
 
@@ -2318,6 +2421,11 @@ extern void Player_actor_ct(ACTOR*, GAME*);
 extern void Player_actor_dt(ACTOR*, GAME*);
 extern void Player_actor_move(ACTOR*, GAME*);
 extern void Player_actor_draw(ACTOR*, GAME*);
+
+#if VERSION >= VER_DELUXE
+extern void Player_actor_set_last_design_no(int no);
+extern u32 Player_actor_GetAmtForMoney(mActor_name_t item);
+#endif
 
 #ifdef __cplusplus
 }

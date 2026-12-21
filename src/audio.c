@@ -449,3 +449,9 @@ extern void sAdo_DeletePlussBridge() {
 extern void sAdo_kazagurumaLevel(f32 level) {
     Na_kazagurumaLevel(level);
 }
+
+#if VERSION >= VER_DELUXE
+extern u8 sAdo_GetSceneMode(void) {
+    return Na_GetSceneMode();
+}
+#endif

@@ -102,6 +102,12 @@ enum {
 #define mMsg_STATUS_FLAG_USE_AM (1 << 17)          /* 'AM' when set, 'PM' when not set */
 #define mMsg_STATUS_FLAG_18 (1 << 18)              // 0x040000
 
+#if VERSION >= VER_DELUXE
+#define mMsg_STATUS_FLAG_KEY_CHK_NOOP (1 << 15)    // 0x008000 (overlaps CUT_ARTICLE in non-keychk context)
+#define mMsg_STATUS_FLAG_KEY_CHK_START (1 << 16)   // 0x010000
+#define mMsg_STATUS_FLAG_KEY_CHK_ACTIVE (1 << 22)  // 0x400000
+#endif
+
 typedef struct message_window_s mMsg_Window_c;
 typedef struct message_data_s mMsg_Data_c;
 
@@ -262,6 +268,16 @@ struct message_window_s {
 
     /* 0x458 */ mMsg_Main_Data_c main_data;
     /* 0x460 */ mMsg_Request_Data_c request_data;
+
+#if VERSION >= VER_DELUXE
+    /* 0x470 */ int npc_type_id;
+    /* 0x474 */ u8 _474[0x3C]; /* padding */
+    /* 0x4B0 */ u16 key_cnt_a;
+    /* 0x4B2 */ u16 key_cnt_b;
+    /* 0x4B4 */ u16 key_cnt_x;
+    /* 0x4B6 */ u16 key_cnt_y;
+    /* 0x4B8 */ u16 key_cnt_other;
+#endif
 };
 
 extern void mMsg_aram_init();
@@ -341,6 +357,13 @@ extern int mMsg_sound_spec_change_voice(mMsg_Window_c* msg_p);
 extern void mMsg_sound_set_voice_click(mMsg_Window_c* msg_p);
 extern void mMsg_sound_set_voice_silent(mMsg_Window_c* msg_p, int update_mode);
 extern void mMsg_sound_unset_voice_silent(mMsg_Window_c* msg_p, int update_mode);
+
+#if VERSION >= VER_DELUXE
+extern void mMsg_Refresh_client_actor_Name_len(mMsg_Window_c* msg_p);
+extern int mMsg_GetIslandFullName(u8* data, int start_idx, int len, u32 capitalize);
+extern int mMsg_GetIslandName(u8* dst, int max_len);
+extern int mMsg_CopyPlClothType(u8* data, int start_idx, int len, u32 capitalize);
+#endif
 
 /* Macros */
 

@@ -120,3 +120,35 @@ static void aTNC_setupAction(TUNAHIKI_CONTROL_ACTOR* actor, int action) {
     actor->action = action;
     actor->act_proc = process[action];
 }
+
+#if VERSION >= VER_DELUXE
+extern void aTNC_make_athletic(void) {
+    aEv_tunahiki_c* tunahiki = (aEv_tunahiki_c*)mEv_get_save_area(mEv_EVENT_SPORTS_FAIR_TUG_OF_WAR, 9);
+
+    if (tunahiki == NULL) {
+        tunahiki = (aEv_tunahiki_c*)mEv_reserve_save_area(mEv_EVENT_SPORTS_FAIR_TUG_OF_WAR, 9);
+        if (tunahiki != NULL) {
+            tunahiki->rope = 0.0f;
+            tunahiki->rope_base = 0.0f;
+            tunahiki->flag = 0;
+            tunahiki->npc_state = aTNC_NPC_STATE0;
+            tunahiki->_14 = 0;
+            tunahiki->counter = 0;
+            tunahiki->speed = 0.0f;
+            tunahiki->next_speed = 0.0f;
+        }
+    }
+}
+
+extern void aTNC_make_athletic_type(void) {
+    aEv_tunahiki_c* tunahiki = (aEv_tunahiki_c*)mEv_get_save_area(mEv_EVENT_SPORTS_FAIR_TUG_OF_WAR, 9);
+
+    if (tunahiki != NULL) {
+        tunahiki->rope = 0.0f;
+        tunahiki->rope_base = 0.0f;
+        tunahiki->flag = 0;
+        tunahiki->npc_state = aTNC_NPC_STATE0;
+        tunahiki->speed = 0.0f;
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

@@ -5,6 +5,8 @@
 #include "m_house.h"
 #include "ac_mailbox.h"
 #include "m_melody.h"
+#include "m_msg.h"
+#include "m_bgm.h"
 
 enum {
     aPMAN_ACT_ENTER,

@@ -201,6 +201,23 @@ extern int mNT_ItIsStoneCoin10(mActor_name_t actor);
 extern int mNT_ItIsReserveDummy(mActor_name_t actor);
 extern int mNT_check_unknown(mActor_name_t item_no);
 
+/* Deluxe edition */
+extern int mNT_FoodItem2FoodType(mActor_name_t item);
+extern int mNT_FoodItem2FoodCount(mActor_name_t item);
+extern mActor_name_t mNT_FoodCount2FoodItem(int food_idx, int count);
+extern int mNT_TryStackFoodSingle(mActor_name_t food_item, mActor_name_t* target);
+extern int mNT_TryStackFood(mActor_name_t food_item, mActor_name_t* items, int count);
+extern int mNT_IsThereSpaceToStackFood(mActor_name_t food_item, mActor_name_t* items, int count);
+extern int mNT_TrySplitFood(mActor_name_t* food_item_p);
+extern int mNT_ItIsRstStone(mActor_name_t actor);
+extern int mNT_ItIsFlower(mActor_name_t item);
+extern int mNT_ItIsFlowerSeed(mActor_name_t item);
+extern mActor_name_t item1_flower_2_item0_flower(mActor_name_t item);
+extern mActor_name_t mNT_flowerbag2flower(mActor_name_t item);
+extern mActor_name_t mNT_get_new_music_live_version(int bit_idx);
+extern void mNT_present_new_music_live_version(int bit_idx);
+extern int mNT_get_cloth_type(mActor_name_t item, u16 npc_id, int flag);
+
 /* Retrieve the item actor's category */
 #define ITEM_NAME_GET_TYPE(n) (((n) & 0xF000) >> 12)
 #define ITEM_NAME_GET_CAT(n) (((n) & 0x0F00) >> 8)
@@ -531,6 +548,11 @@ extern int mNT_check_unknown(mActor_name_t item_no);
 
 #define IS_ITEM_AXE(item) ((item) == ITM_AXE || ((item) >= ITM_AXE_USE_1 && (item) <= ITM_AXE_USE_7))
 #define IS_ITEM_GOLDEN_TOOL(item) ((item) >= ITM_GOLDEN_NET && (item) <= ITM_GOLDEN_ROD)
+#if VERSION >= VER_DELUXE
+#define IS_ITEM_GOLDEN_TOOL_DELUXE(item) (IS_ITEM_GOLDEN_TOOL(item) || (item) == ITM_GOLDEN_WATERING_CAN || (item) == ITM_GOLDEN_SLINGSHOT)
+#define ITEM_IS_SLINGSHOT(item) ((item) == ITM_GOLDEN_SLINGSHOT)
+#define ITEM_IS_PAPER_AIRPLANE(item) ((item) == ITM_PAPER_AIRPLANE)
+#endif
 
 #define ITEM_IS_HOLE(item) ((item) >= HOLE_START && (item) <= HOLE_END)
 #define ITEM_IS_BURIED_PITFALL_HOLE(item) ((item) >= BURIED_PITFALL_HOLE_START && (item) <= BURIED_PITFALL_HOLE_END)
@@ -551,6 +573,9 @@ extern int mNT_check_unknown(mActor_name_t item_no);
 #define ITEM_IS_MYUMBRELLA_TOOL(item) ((item) >= ITM_MY_ORG_UMBRELLA0 && (item) <= ITM_MY_ORG_UMBRELLA7)
 #define ITEM_IS_SCOOP(item) ((item) >= ITM_SHOVEL && (item) <= ITM_SHOVEL)
 #define ITEM_IS_GOLD_SCOOP(item) ((item) >= ITM_GOLDEN_SHOVEL && (item) <= ITM_GOLDEN_SHOVEL)
+#if VERSION >= VER_DELUXE
+#define ITEM_IS_WATERING_CAN(item) ((item) == ITM_WATERING_CAN || (item) == ITM_GOLDEN_WATERING_CAN)
+#endif
 #define ITEM_IS_PAINT(item) ((item) >= ITM_RED_PAINT && (item) <= ITM_BROWN_PAINT)
 #define ITEM_IS_TOOL(item) ((item) >= ITM_TOOL_START && (item) < ITM_TOOL_END)
 
@@ -705,6 +730,14 @@ extern int mNT_check_unknown(mActor_name_t item_no);
 #define GOLD_TREE_FTR (GOLD_TREE_BELLS + 1)
 #define GOLD_TREE_BEES (GOLD_TREE_FTR + 1)
 #define CEDAR_TREE_LIGHTS (GOLD_TREE_BEES + 1)
+
+/* DLX reset stone groups */
+#define DLX_RST_STONE_A0 0x0091
+#define DLX_RST_STONE_A4 0x0095
+#define DLX_RST_STONE_B0 0x0096
+#define DLX_RST_STONE_B4 0x009A
+#define DLX_RST_STONE_C0 0x009B
+#define DLX_RST_STONE_C4 0x009F
 
 /* begin environmental/nature objects */
 #define ENV_START 0x0800
@@ -2013,6 +2046,16 @@ enum {
 #define ITM_MONEY_100 (ITM_MONEY_30000 + 1) // 0x2103
 #define ITM_MONEY_END ITM_MONEY_100 // 0x2103
 
+/* Deluxe extended money ranges */
+#define DLX_MONEY_100_START ITM_MONEY_100 // 0x2103
+#define DLX_MONEY_100_END 0x210B
+#define DLX_MONEY_1000_START 0x210C
+#define DLX_MONEY_1000_END 0x2114
+#define DLX_MONEY_10000_START 0x2115
+#define DLX_MONEY_10000_END 0x2128
+#define DLX_MONEY_30000_START 0x2129
+#define DLX_MONEY_30000_END 0x216E
+
 #define ITM_TOOL_START 0x2200
 #define ITM_NET ITM_TOOL_START
 #define ITM_AXE 0x2201
@@ -2109,7 +2152,17 @@ enum {
 #define ITM_FAN_FAN 0x2259
 #define ITM_FLOWER_FAN 0x225A
 #define ITM_LEAF_FAN 0x225B
+
+#if VERSION >= VER_DELUXE
+#define ITM_WATERING_CAN 0x225C
+#define ITM_GOLDEN_WATERING_CAN 0x225D
+#define ITM_CRACKER 0x225E
+#define ITM_GOLDEN_SLINGSHOT 0x225F
+#define ITM_PAPER_AIRPLANE 0x2260
+#define ITM_TOOL_END (ITM_PAPER_AIRPLANE + 1)
+#else
 #define ITM_TOOL_END (ITM_LEAF_FAN + 1)
+#endif
 
 #define ITM_FISH_START 0x2300
 #define ITM_FISH00 (ITM_FISH_START + 0)
@@ -2451,6 +2504,10 @@ enum {
 #define ITM_GOLDEN_AXE_PRESENT (ITM_ETC_START + 32)
 #define ITM_GOLDEN_SHOVEL_PRESENT (ITM_ETC_START + 33)
 #define ITM_GOLDEN_ROD_PRESENT (ITM_ETC_START + 34)
+#if VERSION >= VER_DELUXE
+#define ITM_GOLDEN_WATERING_CAN_PRESENT (ITM_ETC_START + 49)
+#define ITM_GOLDEN_SLINGSHOT_PRESENT (ITM_ETC_START + 50)
+#endif
 #define ITM_EXCERCISE_CARD00 (ITM_ETC_START + 35)
 #define ITM_EXCERCISE_CARD01 (ITM_ETC_START + 36)
 #define ITM_EXCERCISE_CARD02 (ITM_ETC_START + 37)
@@ -2465,7 +2522,11 @@ enum {
 #define ITM_EXCERCISE_CARD11 (ITM_ETC_START + 46)
 #define ITM_EXCERCISE_CARD12 (ITM_ETC_START + 47)
 #define ITM_KNIFE_AND_FORK (ITM_ETC_START + 48)
+#if VERSION >= VER_DELUXE
+#define ITM_ETC_END 0x2533
+#else
 #define ITM_ETC_END 0x2531
+#endif
 
 #define ITM_CARPET_START 0x2600
 #define ITM_CARPET00 (ITM_CARPET_START +  0)
@@ -2638,6 +2699,32 @@ enum {
 #define ITM_RED_TULIP_BAG 0x2908
 #define ITM_WHITE_TULIP_BAG 0x2909
 #define ITM_YELLOW_TULIP_BAG 0x290A
+
+/* Deluxe flower seed/bag items (item1 category) */
+#define ITM_DLX_FLOWER_START 0x290B
+#define ITM_DLX_FLOWER_END 0x2929
+
+/* Deluxe additional flower bags */
+#define ITM_DLX_FLOWERBAG_START 0x292A
+#define ITM_DLX_FLOWERBAG_END 0x292C
+
+/* Deluxe flower item0 ranges (ENV objects) */
+#define DLX_FLOWER_RANGE1_START (ENV_START + 106) /* 0x086A */
+#define DLX_FLOWER_RANGE1_END (ENV_START + 117) /* 0x0875 */
+#define DLX_FLOWER_RANGE2_START (ENV_START + 136) /* 0x0888 */
+#define DLX_FLOWER_RANGE2_END (ENV_START + 146) /* 0x0892 */
+
+/* Deluxe flower seed item0 range */
+#define DLX_FLOWER_SEED_END (ENV_START + 68) /* 0x0844 - leaves range end */
+
+/* Deluxe food constants */
+#define DLX_FOOD_TYPE_NUM 25
+#define DLX_FOOD_COUNT_MAX 10
+#define DLX_FOOD_LAST (ITM_FOOD_START + DLX_FOOD_TYPE_NUM * DLX_FOOD_COUNT_MAX - 1) /* 0x28F9 */
+#define DLX_FOOD_RANGE_END 0x2864
+
+/* Deluxe music live */
+#define ITM_MINIDISK_LIVE_START 0x2A80
 
 #define ITM_MINIDISK_START 0x2A00
 #define ITM_MINIDISK00 (ITM_MINIDISK_START + 0)
@@ -4101,6 +4188,7 @@ enum ftr1_e {
 #define RSV_ISLAND_FTR13 0xFEC0 /* mRmTp_FTRSIZE_2x2 E */
 #define RSV_ISLAND_FTR14 0xFEC1 /* mRmTp_FTRSIZE_2x2 N */
 #define RSV_ISLAND_FTR15 0xFEC2 /* mRmTp_FTRSIZE_2x2 W */
+#define RSV_BRIDGE2 0xFEC6 /* DLX bridge reserve */
 #define RSV_WALL_NO 0xFFFE /* interior wall item, no collision */
 #define RSV_NO 0xFFFF /* reserved space, can't interact but no collision */
 

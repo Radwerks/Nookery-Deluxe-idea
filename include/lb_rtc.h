@@ -12,6 +12,8 @@ extern "C" {
 #define GAME_YEAR_MIN 2000 /* Minimum year supported by the game */
 #ifdef TARGET_PC
 #define GAME_YEAR_MAX 3000 /* Calendar padding year; playable through 2999. */
+#elif VERSION >= VER_DELUXE
+#define GAME_YEAR_MAX 2099 /* Extended range for Deluxe */
 #else
 #define GAME_YEAR_MAX 2032 /* Maximum year supported by the game */
 #endif

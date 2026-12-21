@@ -104,6 +104,31 @@ static void aNW_actor_dt(ACTOR* actor, GAME* game) {
     actor->world.position.z -= 20.0f;
 }
 
+#if VERSION >= VER_DELUXE
+/* Deluxe: ordinance time shift (BSS, defaults to 0 = none) */
+static u8 l_nw_time_shift;
+
+/* Deluxe: get the opening hour for the needlework shop */
+extern int aNW_get_open_time(void) {
+    int shift = l_nw_time_shift;
+
+    if (shift == 1) {
+        return 5;
+    }
+    return 7;
+}
+
+/* Deluxe: get the closing hour for the needlework shop */
+extern int aNW_get_close_time(void) {
+    int shift = l_nw_time_shift;
+
+    if (shift == 2) {
+        return 4;
+    }
+    return 2;
+}
+#endif
+
 #include "../src/actor/ac_needlework_shop_move.c_inc"
 
 #include "../src/actor/ac_needlework_shop_draw.c_inc"

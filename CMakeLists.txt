@@ -104,7 +104,7 @@ endif ()
 
 add_compile_definitions(
     TARGET_PC=1
-    VERSION=0
+    VERSION=2       # VER_DELUXE: Animal Crossing Deluxe content (ported from imcynic/ACGC-Deluxe-PC-Port)
     F3DEX_GBI_2
     NDEBUG
     BUGFIXES        # Fix OOB reads in letter scoring tables (m_mail_check_ovl.c).
@@ -300,6 +300,7 @@ set(PC_SOURCES
     ${PC_ROOT}/src/pc_save_bswap.c
     ${PC_ROOT}/src/pc_nes_fixnes.c
     ${PC_ROOT}/src/pc_assets.c
+    ${PC_ROOT}/src/pc_deluxe_stubs.c
     ${PC_ROOT}/src/pc_emu64_geometry_cache.cpp
     ${PC_ROOT}/src/acgc_game_editor.cpp
     ${PC_ROOT}/src/acgc_game_editor_host.cpp
@@ -379,6 +380,10 @@ set_source_files_properties(
     "${DECOMP_ROOT}/src/static/jaudio_NES/internal/jammain_2.c"
     # game64.c includes .c_inc with extern "C" (OSAttention.c_inc)
     "${DECOMP_ROOT}/src/static/jaudio_NES/game/game64.c"
+    # m_notice.c uses C++ templates for the Deluxe bulletin board (VER_DELUXE)
+    "${DECOMP_ROOT}/src/game/m_notice.c"
+    # m_timer.c uses C++ templates for the Deluxe countdown timer (VER_DELUXE)
+    "${DECOMP_ROOT}/src/game/m_timer.c"
     PROPERTIES LANGUAGE CXX
 )
 

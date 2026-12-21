@@ -116,8 +116,8 @@ static int Player_actor_CheckController_forShake_tree(GAME* game) {
     PLAYER_ACTOR* player = (PLAYER_ACTOR*)actorx;
     s8 kind = Player_actor_Get_ItemKind(actorx, player->now_main_index);
 
-#ifdef PC_ENHANCEMENTS
-    /* net/rod no longer block tree shaking */
+#if defined(PC_ENHANCEMENTS) || VERSION >= VER_DELUXE
+    /* net/rod no longer block tree shaking (PC enhancement, also a Deluxe feature) */
     if (!mPlayer_ITEM_KIND_CHECK(kind, 0, mPlayer_ITEM_KIND_NUM) ||
         mPlayer_ITEM_IS_NOT_TOOL(kind) != FALSE ||
         mPlayer_ITEM_IS_NET(kind) || mPlayer_ITEM_IS_ROD(kind)) {

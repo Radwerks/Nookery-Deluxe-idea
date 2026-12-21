@@ -78,6 +78,36 @@ static void aSTR_check_door_data(STRUCTURE_CONTROL_ACTOR* actor, GAME* game) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+extern void aSTR_heli_se_ctrl(STRUCTURE_CONTROL_ACTOR* structure) {
+    ACTOR* actorx = (ACTOR*)structure;
+    static xyz_t heli_pos = { 0.0f, 200.0f, 0.0f };
+
+    if (structure->_174 == 0) {
+        return;
+    }
+
+    switch (structure->_174) {
+        case 1:
+            sAdo_OngenPos((u32)actorx, 0x60, &heli_pos);
+            break;
+        case 2:
+            sAdo_OngenPos((u32)actorx, 0x60, &heli_pos);
+            if (heli_pos.y > 0.0f) {
+                heli_pos.y -= 2.0f;
+            }
+            break;
+        case 3:
+            heli_pos.y += 2.0f;
+            sAdo_OngenPos((u32)actorx, 0x60, &heli_pos);
+            if (heli_pos.y > 400.0f) {
+                structure->_174 = 0;
+            }
+            break;
+    }
+}
+#endif /* VERSION >= VER_DELUXE */
+
 static void aSTR_actor_move(ACTOR* actor, GAME* game) {
     STRUCTURE_CONTROL_ACTOR* structure = (STRUCTURE_CONTROL_ACTOR*)actor;
     switch (mFI_GetFieldId()) {

@@ -21,6 +21,8 @@ static int mNpc_CheckIslandAnimalID(AnmPersonalID_c* anm_id);
 extern mNpc_Default_Data_c npc_def_list[];
 extern s8 npc_grow_list[];
 extern mNpc_NpcHouseData_c npc_house_list[];
+extern u16 npc_md_table[];
+animal_sick_info_c l_sick_info;
 
 typedef struct sp_actor_name_data_s {
     mActor_name_t sp_npc_id;
@@ -388,6 +390,15 @@ extern void mNpc_AddFriendship(Anmmem_c* memory, int amount) {
         memory->friendship = friendship;
     }
 }
+
+#if VERSION >= VER_DELUXE
+extern int mNpc_GetFriendship(Anmmem_c* memory) {
+    if (memory == NULL) {
+        return 0;
+    }
+    return memory->friendship;
+}
+#endif
 
 extern int mNpc_CheckFreeAnimalMemory(Anmmem_c* memory) {
     int res = FALSE;
@@ -7357,6 +7368,1044 @@ static void mNpc_PrintFriendship_fdebug_1(gfxprint_t* gfxprint) {
         gfxprint_printf(gfxprint, "mtype %d  disp_add 0x%x", l_mnpc_addd.mtype, l_mnpc_addd.disp_add);
     }
 }
+
+/* Deluxe: island furniture item */
+static mActor_name_t l_island_furniture;
+
+/* Deluxe: NPC texture buffer system */
+#define mNpc_NPC_TEX_BUF_SIZE 0x2EA0
+#define mNpc_NPC_TEX_ENTRY_SIZE 0x2EC0
+#define mNpc_NPC_TEX_MAX 0x14
+
+typedef struct npc_tex_entry_s {
+    /* 0x0000 */ mActor_name_t npc_id;
+    /* 0x0002 */ u8 pad[0x1E];
+    /* 0x0020 */ aNPC_draw_data_c draw_data;
+    /* 0x008C */ u8 tex_data[mNpc_NPC_TEX_BUF_SIZE - sizeof(aNPC_draw_data_c)];
+} mNpc_tex_entry_c;
+
+static u8 l_npc_tex_num;
+static u8 l_npc_tex_buf[mNpc_NPC_TEX_ENTRY_SIZE * mNpc_NPC_TEX_MAX];
+static void* l_npc_tex_heap;
+
+extern cKF_Skeleton_R_c* model_skeleton[];
+
+/* Forward declarations for Deluxe functions */
+extern int mFM_check_player_clear_item(mActor_name_t fg_item, int check_val);
+extern void JC_JKRFileLoader_changeDirectory(const char* path);
+extern void* JC_JKRFileLoader_readGlbResource(void* dst, int size, const char* name, int type);
+extern void* JW_JKRSolidHeap_alloc(int size, int type, int align, int unk);
+int sprintf(char* s, const char* format, ...);
+
+/* === Deluxe function implementations === */
+
+extern void mNpc_ClearIslandFurniture() {
+    l_island_furniture = EMPTY_NO;
+}
+
+extern mActor_name_t mNpc_GetIslandFurniture() {
+    return l_island_furniture;
+}
+
+extern void mNpc_SetIslandFurniture() {
+    int num;
+
+    num = mQst_GetRandom(100);
+    if (num < 5) {
+        num = 20;
+    } else {
+        num = 16;
+    }
+
+    mSP_SelectRandomItem_New(NULL, &l_island_furniture, 1, NULL, 0, 0, num, 0);
+}
+
+extern u16 mNpc_GetMD(u16 npc_id) {
+    u16 type;
+    u16 idx;
+    u16 result;
+
+    type = ITEM_NAME_GET_TYPE(npc_id);
+    result = 0;
+
+    if (type == NAME_TYPE_NPC) {
+        idx = npc_id & 0xFFF;
+        if (idx < NPC_NUM_DELUXE) {
+            result = npc_md_table[idx];
+        }
+    }
+
+    return result;
+}
+
+#if VERSION >= VER_DELUXE
+
+extern int mNpc_GetRace(ACTOR* actor) {
+    Animal_c* animal;
+
+    if (actor == NULL) {
+        return mNpc_RACE_NONE;
+    }
+
+    if (ITEM_NAME_GET_TYPE(actor->npc_id) != NAME_TYPE_NPC) {
+        return mNpc_RACE_NONE;
+    }
+
+    animal = ((NPC_ACTOR*)actor)->npc_info.animal;
+    if (animal == NULL) {
+        return mNpc_RACE_NONE;
+    }
+
+    if ((animal->id.npc_id & 0xFFF) >= NPC_NUM_DELUXE) {
+        return mNpc_RACE_NONE;
+    }
+
+    return npc_def_list[animal->id.npc_id & 0xFFF].race;
+}
+
+extern int mNpc_AnimalP2Race(Animal_c* animal) {
+    int result;
+
+    if (animal == NULL) {
+        result = mNpc_RACE_NONE;
+    } else if (mNpc_CheckFreeAnimalPersonalID(&animal->id) != FALSE) {
+        result = mNpc_RACE_NONE;
+    } else if ((animal->id.npc_id & 0xFFF) >= NPC_NUM_DELUXE) {
+        result = mNpc_RACE_NONE;
+    } else {
+        result = npc_def_list[animal->id.npc_id & 0xFFF].race;
+    }
+
+    return result;
+}
+
+extern int mNpc_GetSameRaceNum(u8 race) {
+    Animal_c* animal = Save_Get(animals);
+    int num = 0;
+    int i;
+
+    if (race < mNpc_RACE_NONE) {
+        for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+            if (mNpc_AnimalP2Race(animal) == race) {
+                num++;
+            }
+
+            animal++;
+        }
+    }
+
+    return num;
+}
+
+extern int mNpc_GetDefAnimalClothLAttr(AnmPersonalID_c* pid) {
+    u16 npc_id = pid->npc_id;
+    int idx;
+
+    if (ITEM_NAME_GET_TYPE(npc_id) != NAME_TYPE_NPC) {
+        return 1;
+    }
+
+    idx = npc_id & 0xFFF;
+    if (idx >= NPC_NUM_DELUXE) {
+        return 1;
+    }
+
+    return npc_def_list[idx].cloth_l_attr;
+}
+
+extern int mNpc_GetDefAnimalClothHAttr(AnmPersonalID_c* pid) {
+    u16 npc_id = pid->npc_id;
+    int idx;
+
+    if (ITEM_NAME_GET_TYPE(npc_id) != NAME_TYPE_NPC) {
+        return 1;
+    }
+
+    idx = npc_id & 0xFFF;
+    if (idx >= NPC_NUM_DELUXE) {
+        return 1;
+    }
+
+    return npc_def_list[idx].cloth_h_attr;
+}
+
+extern int mNpc_GetSpecies(ACTOR* actor) {
+    int race;
+
+    if (ITEM_NAME_GET_TYPE(actor->npc_id) != NAME_TYPE_NPC) {
+        return -1;
+    }
+
+    race = mNpc_GetRace(actor);
+    return (u8)race;
+}
+
+extern int mNpc_GetAnimalMemoryForPID(Animal_c* animal, PersonalID_c* pid) {
+    int idx;
+
+    if (animal == NULL) {
+        return 0;
+    }
+
+    if (pid == NULL) {
+        return 0;
+    }
+
+    idx = mNpc_GetAnimalMemoryIdx(pid, animal->memories, ANIMAL_MEMORY_NUM);
+    if (idx == -1) {
+        return 0;
+    }
+
+    return (int)(animal->memories + idx);
+}
+
+extern int mNpc_SetPresentSong(Animal_c* animal, PersonalID_c* pid, u16 item) {
+    int result = FALSE;
+    int mem_idx;
+    s8 friendship;
+
+    if (animal == NULL) {
+        return FALSE;
+    }
+
+    if (pid == NULL) {
+        return FALSE;
+    }
+
+    if (ITEM_NAME_GET_TYPE(item) != NAME_TYPE_ITEM1) {
+        return FALSE;
+    }
+
+    if (((item >> 8) & 0xF) != 0xA) {
+        return FALSE;
+    }
+
+    if (mNpc_CheckFreeAnimalPersonalID(&animal->id) != FALSE) {
+        return FALSE;
+    }
+
+    if (mPr_NullCheckPersonalID(pid) != FALSE) {
+        return FALSE;
+    }
+
+    mem_idx = mNpc_GetAnimalMemoryIdx(pid, animal->memories, ANIMAL_MEMORY_NUM);
+    if (mem_idx == -1) {
+        return FALSE;
+    }
+
+    friendship = animal->memories[mem_idx].friendship;
+    if (friendship <= 30) {
+        return FALSE;
+    }
+
+    animal->unk_8ED = (u8)(item - (ITM_MINIDISK_START - 1));
+    result = TRUE;
+
+    return result;
+}
+
+extern int mNpc_GetMaxLooks(Animal_c* animal) {
+    u8 looks_count[mNpc_LOOKS_NUM];
+    int max_looks;
+    int max_count;
+    int i;
+    int looks;
+
+    bzero(looks_count, sizeof(looks_count));
+    max_looks = mNpc_LOOKS_UNSET;
+    max_count = 0;
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (mNpc_CheckFreeAnimalPersonalID(&animal->id) == FALSE) {
+            looks = animal->id.looks;
+            if (looks >= mNpc_LOOKS_NUM) {
+                looks = 0;
+            }
+
+            looks_count[looks]++;
+            if (looks_count[looks] > max_count) {
+                max_looks = looks;
+                max_count = looks_count[looks];
+            } else if (looks_count[looks] == max_count) {
+                max_looks = mNpc_LOOKS_UNSET;
+            }
+        }
+
+        animal++;
+    }
+
+    return max_looks;
+}
+
+extern int mNpc_DecideRemoveAnimalNo_letter_looks(Animal_c* animal, int skip0, int skip1) {
+    Private_c* priv = Common_Get(now_private);
+    int result = -1;
+    int letter_looks_count = 0;
+    int letter_count = 0;
+    int no_letter_count = 0;
+    int random_pick = -1;
+    int pick_type = 0;
+    u8 flags[ANIMAL_NUM_MAX];
+    int max_looks;
+    int i;
+    int mem_idx;
+
+    bzero(flags, sizeof(flags));
+    max_looks = mNpc_GetMaxLooks(animal);
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (i == skip0 || i == skip1) {
+            /* skip */
+        } else if (mNpc_CheckFreeAnimalPersonalID(&animal->id) != FALSE) {
+            /* skip free */
+        } else {
+            mem_idx = -1;
+            if (priv != NULL && mPr_NullCheckPersonalID(&priv->player_ID) == FALSE) {
+                mem_idx = mNpc_GetAnimalMemoryIdx(&priv->player_ID, animal->memories, ANIMAL_MEMORY_NUM);
+            }
+
+            if (mem_idx != -1) {
+                if (animal->memories[mem_idx].letter_info.exists == TRUE) {
+                    flags[i] = 1;
+                    letter_count++;
+
+                    if (max_looks == animal->id.looks) {
+                        letter_looks_count++;
+                        flags[i] = 2;
+                    }
+                }
+            } else {
+                flags[i] = 3;
+                no_letter_count++;
+            }
+        }
+
+        animal++;
+    }
+
+    if (letter_looks_count > 0) {
+        random_pick = (int)(RANDOM_F((f32)letter_looks_count));
+        pick_type = 2;
+    } else if (letter_count > 0) {
+        random_pick = (int)(RANDOM_F((f32)letter_count));
+        pick_type = 1;
+    } else if (no_letter_count > 0) {
+        random_pick = (int)(RANDOM_F((f32)no_letter_count));
+        pick_type = 3;
+    }
+
+    if (random_pick != -1) {
+        for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+            if (flags[i] == pick_type) {
+                if (random_pick <= 0) {
+                    result = i;
+                    break;
+                }
+                random_pick--;
+            }
+        }
+    }
+
+    return result;
+}
+
+extern int mNpc_DecideRemoveAnimalNo_sex(Animal_c* animal, int skip0, int skip1) {
+    int result = -1;
+    int count = 0;
+    int min_sex;
+    u8 flags[ANIMAL_NUM_MAX];
+    int i;
+    int random_pick;
+
+    min_sex = mNpc_GetMinSex();
+    if (min_sex == 2) {
+        return -1;
+    }
+
+    bzero(flags, sizeof(flags));
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (i != skip0 && i != skip1) {
+            if (mNpc_CheckFreeAnimalPersonalID(&animal->id) == FALSE) {
+                if (mNpc_GetLooks2Sex(animal->id.looks) != min_sex) {
+                    flags[i] = 1;
+                    count++;
+                }
+            }
+        }
+
+        animal++;
+    }
+
+    if (count > 0) {
+        random_pick = (int)(RANDOM_F((f32)count));
+        for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+            if (flags[i] == 1) {
+                if (random_pick <= 0) {
+                    result = i;
+                    break;
+                }
+                random_pick--;
+            }
+        }
+    }
+
+    return result;
+}
+
+extern int mNpc_GetRemotenessAnimalIdx(Animal_c* animal, int skip0, int skip1) {
+    Private_c* priv = Common_Get(now_private);
+    int result = -1;
+    int max_interval = 0;
+    int i;
+    int mem_idx;
+    Anmmem_c* memory;
+    int interval;
+
+    if (priv == NULL) {
+        return -1;
+    }
+
+    if (mPr_NullCheckPersonalID(&priv->player_ID) != FALSE) {
+        return -1;
+    }
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (i != skip0 && i != skip1) {
+            if (mNpc_CheckFreeAnimalPersonalID(&animal->id) == FALSE) {
+                mem_idx = mNpc_GetAnimalMemoryIdx(&priv->player_ID, animal->memories, ANIMAL_MEMORY_NUM);
+                if (mem_idx != -1) {
+                    memory = &animal->memories[mem_idx];
+
+                    if (lbRTC_IsEqualTime(&memory->last_speak_time, &mTM_rtcTime_clear_code, lbRTC_CHECK_ALL) == FALSE) {
+                        if (lbRTC_IsOverTime(&memory->last_speak_time, &Common_Get(npclist[i]).quest_info.time_limit) == TRUE) {
+                            interval = lbRTC_IntervalTime(&Common_Get(npclist[i]).quest_info.time_limit, &memory->last_speak_time);
+                        } else {
+                            interval = lbRTC_IntervalTime(&memory->last_speak_time, &Common_Get(npclist[i]).quest_info.time_limit);
+                        }
+
+                        if (interval > max_interval) {
+                            result = i;
+                            max_interval = interval;
+                        } else if (interval == max_interval) {
+                            result = -1;
+                        }
+                    }
+                }
+            }
+        }
+
+        animal++;
+    }
+
+    return result;
+}
+
+extern int mNpc_GetMaxLooksAnimal(Animal_c* animal, int skip0, int skip1) {
+    int result = -1;
+    int max_looks;
+    int count = 0;
+    u8 flags[ANIMAL_NUM_MAX];
+    int i;
+    int random_pick;
+
+    max_looks = mNpc_GetMaxLooks(animal);
+    if (max_looks == mNpc_LOOKS_UNSET) {
+        return -1;
+    }
+
+    bzero(flags, sizeof(flags));
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (i != skip0 && i != skip1) {
+            if (mNpc_CheckFreeAnimalPersonalID(&animal->id) == FALSE) {
+                if (animal->id.looks == max_looks) {
+                    flags[i] = 1;
+                    count++;
+                }
+            }
+        }
+
+        animal++;
+    }
+
+    if (count > 0) {
+        random_pick = (int)(RANDOM_F((f32)count));
+        for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+            if (flags[i] == 1) {
+                if (random_pick <= 0) {
+                    result = i;
+                    break;
+                }
+                random_pick--;
+            }
+        }
+    }
+
+    return result;
+}
+
+extern int mNpc_GetTotalFriendshipMinAnimal(Animal_c* animal, int skip0, int skip1) {
+    int result = -1;
+    int min_friendship = 0x771;
+    int tie_count = 0;
+    u8 flags[ANIMAL_NUM_MAX];
+    int i;
+    int j;
+    int total;
+    Anmmem_c* memory;
+    int random_pick;
+
+    bzero(flags, sizeof(flags));
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (i != skip0 && i != skip1) {
+            if (mNpc_CheckFreeAnimalPersonalID(&animal->id) == FALSE) {
+                memory = animal->memories;
+                total = 0;
+
+                for (j = 0; j < ANIMAL_MEMORY_NUM; j++) {
+                    if (mPr_NullCheckPersonalID(&memory->memory_player_id) == FALSE) {
+                        total += (s8)memory->friendship;
+                    }
+
+                    memory++;
+                }
+
+                if (total < min_friendship) {
+                    bzero(flags, sizeof(flags));
+                    flags[i] = 1;
+                    min_friendship = total;
+                    result = i;
+                    tie_count = 1;
+                } else if (total == min_friendship) {
+                    flags[i] = 1;
+                    result = -1;
+                    tie_count++;
+                }
+            }
+        }
+
+        animal++;
+    }
+
+    if (result == -1 && tie_count > 0) {
+        random_pick = (int)(RANDOM_F((f32)tie_count));
+        for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+            if (flags[i] == 1) {
+                if (random_pick <= 0) {
+                    result = i;
+                    break;
+                }
+                random_pick--;
+            }
+        }
+    }
+
+    return result;
+}
+
+extern int mNpc_GetAnimal2Name(u8* dst, Animal_c* animal) {
+    int result = FALSE;
+
+    if (animal != NULL) {
+        mNpc_GetNpcWorldNameAnm(dst, &animal->id);
+        result = TRUE;
+    } else {
+        mPr_CopyPlayerName(dst, l_no_name_npc_name);
+    }
+
+    return result;
+}
+
+extern Animal_c* mNpc_GetLooks2AnimalP(int looks, int skip) {
+    Animal_c* animal = Save_Get(animals);
+    Animal_c* result = NULL;
+    int i;
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (mNpc_CheckFreeAnimalPersonalID(&animal->id) == FALSE) {
+            if (animal->id.looks == looks) {
+                if (skip <= 0) {
+                    result = animal;
+                    break;
+                }
+                skip--;
+            }
+        }
+
+        animal++;
+    }
+
+    return result;
+}
+
+extern int mNpc_GetLooks2Name_idx(u8* dst, u8 looks) {
+    int result = -1;
+    int same_num;
+    int random_pick;
+    Animal_c* animal;
+
+    same_num = mNpc_GetSameLooksNum(looks);
+    if (same_num != 0) {
+        random_pick = (int)(RANDOM_F((f32)same_num));
+        animal = mNpc_GetLooks2AnimalP(looks, random_pick);
+        if (mNpc_GetAnimal2Name(dst, animal) == TRUE) {
+            result = mNpc_SearchAnimalPersonalID(&animal->id);
+        }
+    } else {
+        mPr_CopyPlayerName(dst, l_no_name_npc_name);
+    }
+
+    return result;
+}
+
+extern Animal_c* mNpc_GetRace2AnimalP(u8 race, int skip) {
+    Animal_c* animal = Save_Get(animals);
+    Animal_c* result = NULL;
+    int i;
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if ((u8)mNpc_AnimalP2Race(animal) == race) {
+            if (skip <= 0) {
+                result = animal;
+                break;
+            }
+            skip--;
+        }
+
+        animal++;
+    }
+
+    return result;
+}
+
+extern int mNpc_GetRace2Name_idx(u8* dst, u8 race) {
+    int result = -1;
+    int same_num;
+    int random_pick;
+    Animal_c* animal;
+
+    same_num = mNpc_GetSameRaceNum(race);
+    if (same_num != 0) {
+        random_pick = (int)(RANDOM_F((f32)same_num));
+        animal = mNpc_GetRace2AnimalP(race, random_pick);
+        if (mNpc_GetAnimal2Name(dst, animal) == TRUE) {
+            result = mNpc_SearchAnimalPersonalID(&animal->id);
+        }
+    } else {
+        mPr_CopyPlayerName(dst, l_no_name_npc_name);
+    }
+
+    return result;
+}
+
+extern void mNpc_ClearTalkBee() {
+    mNpc_NpcList_c* npclist = Common_Get(npclist);
+    int i;
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        npclist->conversation_flags.beesting = FALSE;
+        npclist++;
+    }
+
+    Common_Get(island_npclist[0]).conversation_flags.beesting = FALSE;
+}
+
+extern int mNpc_GetHaniwaName(u8* dst, mActor_name_t npc_id) {
+    if (npc_id >= ACTOR_PROP_HANIWA0 && npc_id <= ACTOR_PROP_HANIWA3) {
+        int haniwa_idx = npc_id - ACTOR_PROP_HANIWA0;
+
+        mString_Load_StringFromRom(dst, ANIMAL_NAME_LEN,
+                                   l_sp_actor_name[haniwa_idx + (int)(ACTOR_PROP_HANIWA0 - l_sp_actor_name[0].sp_npc_id)].name_str_no);
+    } else {
+        mNpc_ClearBufSpace1(dst, ANIMAL_NAME_LEN);
+    }
+
+    return 0;
+}
+
+extern void mNpc_ClearSick(animal_sick_info_c* sick) {
+    int i;
+
+    bzero(sick, sizeof(animal_sick_info_c));
+    mNpc_ClearAnimalPersonalID(&sick->anm_id);
+    lbRTC_TimeCopy((lbRTC_time_c*)sick->name0, &mTM_rtcTime_clear_code);
+    lbRTC_TimeCopy((lbRTC_time_c*)sick->name1, &mTM_rtcTime_clear_code);
+    lbRTC_TimeCopy((lbRTC_time_c*)sick->name2, &mTM_rtcTime_clear_code);
+
+    for (i = 0; i < 5; i++) {
+        mPr_ClearPersonalID((PersonalID_c*)&sick->prescriptions[i]);
+    }
+
+    sick->sick_type = 0;
+    sick->has_prescription = 0;
+    sick->prescription_count = 5;
+}
+
+extern void mNpc_HealSick(animal_sick_info_c* sick) {
+    int contest_idx;
+
+    mNpc_ClearSick(sick);
+
+    contest_idx = mQst_GetOccuredContestIdx(8);
+    if (contest_idx != -1) {
+        mQst_ClearContest(&Save_Get(animals[contest_idx]).contest_quest);
+    }
+}
+
+extern int mNpc_GetSickAnimalIdx_com(animal_sick_info_c* sick) {
+    int result = -1;
+
+    if (mNpc_CheckFreeAnimalPersonalID(&sick->anm_id) == FALSE) {
+        if (sick->prescription_count < 5) {
+            result = mNpc_SearchAnimalPersonalID(&sick->anm_id);
+        }
+    }
+
+    return result;
+}
+
+extern int mNpc_GetSickAnimalIdx() {
+    return mNpc_GetSickAnimalIdx_com(&l_sick_info);
+}
+
+extern int mNpc_GetSickLevel() {
+    return l_sick_info.prescription_count;
+}
+
+extern int mNpc_CheckSickAnimal(AnmPersonalID_c* anm_id) {
+    int result = FALSE;
+    int sick_idx;
+    int search_idx;
+
+    if (anm_id == NULL) {
+        return FALSE;
+    }
+
+    sick_idx = mNpc_GetSickAnimalIdx();
+    if (sick_idx == -1) {
+        return FALSE;
+    }
+
+    search_idx = mNpc_SearchAnimalPersonalID(anm_id);
+    if (sick_idx == search_idx) {
+        result = TRUE;
+    }
+
+    return result;
+}
+
+extern void mNpc_CompleteRecoverySickAnimal(animal_sick_info_c* sick) {
+    lbRTC_TimeCopy((lbRTC_time_c*)sick->name2, &Common_Get(npclist[0]).quest_info.time_limit);
+    sick->sick_type = 0;
+}
+
+extern void mNpc_PrescribeForSickAnimal(animal_sick_info_c* sick, PersonalID_c* pid, u8* name) {
+    if (mPr_NullCheckPersonalID(pid) != FALSE) {
+        return;
+    }
+
+    if (sick->has_prescription != 0) {
+        return;
+    }
+
+    if (mNpc_GetSickAnimalIdx_com(sick) == -1) {
+        return;
+    }
+
+    if (mNpc_CheckSoonRecoverySick(sick) != FALSE) {
+        return;
+    }
+
+    mPr_CopyPersonalID((PersonalID_c*)&sick->prescriptions[sick->prescription_count], pid);
+    lbRTC_TimeCopy((lbRTC_time_c*)sick->name1, &Common_Get(npclist[0]).quest_info.time_limit);
+    sick->has_prescription = 1;
+    sick->prescription_count++;
+
+    if (sick->prescription_count >= 5) {
+        mNpc_CompleteRecoverySickAnimal(sick);
+        sick->prescription_count = 4;
+    }
+}
+
+extern int mNpc_CheckSoonRecoverySick(animal_sick_info_c* sick) {
+    int result = FALSE;
+
+    if (lbRTC_IsEqualTime((lbRTC_time_c*)sick->name2, &mTM_rtcTime_clear_code, lbRTC_CHECK_ALL) == FALSE) {
+        result = TRUE;
+    }
+
+    return result;
+}
+
+extern int mNpc_CheckSickPersonalID(animal_sick_info_c* sick, PersonalID_c* pid) {
+    int result = FALSE;
+    int i;
+
+    if (sick == NULL) {
+        return FALSE;
+    }
+
+    if (pid == NULL) {
+        return FALSE;
+    }
+
+    if (mPr_NullCheckPersonalID(pid) != FALSE) {
+        return FALSE;
+    }
+
+    for (i = 0; i < 5; i++) {
+        if (mPr_CheckCmpPersonalID((PersonalID_c*)&sick->prescriptions[i], pid) == TRUE) {
+            result = TRUE;
+            break;
+        }
+    }
+
+    return result;
+}
+
+extern int mNpc_CheckNpcSet_fgcol_easy(mActor_name_t fg_item, u32 attribute, int check_val) {
+    int result = FALSE;
+
+    if (mFI_CheckFGNpcOn(fg_item) != FALSE) {
+        result = mCoBG_Attr2CheckPlaceNpc(attribute);
+    } else if (mFM_check_player_clear_item(fg_item, check_val) == TRUE) {
+        result = mCoBG_Attr2CheckPlaceNpc(attribute);
+    }
+
+    return result;
+}
+
+extern int mNpc_CheckNpcSet_easy(int bx, int bz, int ut_x, int ut_z, int check_val) {
+    mCoBG_Collision_u* collision;
+    mActor_name_t* items;
+    int result = FALSE;
+    int unit_idx;
+
+    collision = mFI_GetBkNum2ColTop(bx, bz);
+    items = mFI_BkNumtoUtFGTop(bx, bz);
+
+    if (collision != NULL && items != NULL) {
+        unit_idx = ut_x + ut_z * UT_X_NUM;
+        result = mNpc_CheckNpcSet_fgcol_easy(items[unit_idx],
+                                              collision[unit_idx].data.unit_attribute,
+                                              check_val);
+    }
+
+    return result;
+}
+
+extern int mNpc_check_monument_in_block(int bx, int bz) {
+    mActor_name_t result = EMPTY_NO;
+    mActor_name_t* fg;
+    int monument_count = 0;
+    int i;
+    int random_pick;
+    mActor_name_t item;
+
+    if (bx <= 0 || bx > FG_BLOCK_X_NUM) {
+        return result;
+    }
+
+    if (bz <= 0 || bz > FG_BLOCK_Z_NUM) {
+        return result;
+    }
+
+    fg = Save_Get(fg[bz - 1][bx - 1]).items[0];
+
+    for (i = 0; i < UT_TOTAL_NUM; i++) {
+        item = fg[i];
+        if ((item >= 0x5853 && item <= 0x5861) || (item >= 0xF180 && item <= 0xF18E)) {
+            monument_count++;
+        }
+    }
+
+    if (monument_count > 0) {
+        random_pick = (int)(RANDOM_F((f32)monument_count));
+        for (i = 0; i < UT_TOTAL_NUM; i++) {
+            item = fg[i];
+            if ((item >= 0x5853 && item <= 0x5861) || (item >= 0xF180 && item <= 0xF18E)) {
+                if (random_pick <= 0) {
+                    result = item;
+                    break;
+                }
+                random_pick--;
+            }
+        }
+    }
+
+    /* Convert 0xF180-0xF18E range to 0x5853-0x5861 */
+    if (result >= 0xF180 && result <= 0xF18E) {
+        result = result - 0xF180 + 0x5853;
+    }
+
+    return result;
+}
+
+extern int mNpc_check_monument_in_npc_house_block(ACTOR* actor) {
+    int result = EMPTY_NO;
+    Animal_c* animal;
+
+    if (actor == NULL) {
+        return result;
+    }
+
+    if (ITEM_NAME_GET_TYPE(actor->npc_id) != NAME_TYPE_NPC) {
+        return result;
+    }
+
+    animal = mNpc_GetAnimalInfoP(actor->npc_id);
+    if (animal == NULL) {
+        return result;
+    }
+
+    result = mNpc_check_monument_in_block(animal->home_info.block_x, animal->home_info.block_z);
+
+    return result;
+}
+
+/* NPC Texture buffer functions (Deluxe only) */
+
+extern void mNpc_UpdateNPCTexDataPointers(struct npc_draw_data_s* draw_data) {
+    int i;
+    u8* base = (u8*)draw_data;
+
+    /* palette */
+    draw_data->tex_data.palette = (u16*)(base + 0x80);
+    /* texture */
+    draw_data->tex_data.texture = (u8*)(base + 0xA0);
+
+    /* eye textures */
+    for (i = 0; i < aNPC_MOUTH_TEX_NUM; i++) {
+        draw_data->tex_data.eye_texture[i] = base + 0x28A0 + (i * 0x100);
+    }
+
+    /* mouth textures */
+    for (i = 0; i < aNPC_EYE_TEX_NUM; i++) {
+        draw_data->tex_data.mouth_texture[i] = base + 0x20A0 + (i * 0x100);
+    }
+
+    /* model_skeleton from species_sub_idx */
+    draw_data->model_skeleton = model_skeleton[draw_data->species_sub_idx];
+}
+
+extern struct npc_draw_data_s* mNpc_GetNPCDrawDataBufOnly(u16 npc_id) {
+    int i;
+    u8* entry;
+
+    for (i = 0; i < l_npc_tex_num; i++) {
+        entry = l_npc_tex_buf + (i * mNpc_NPC_TEX_ENTRY_SIZE);
+        if (*(u16*)entry == npc_id) {
+            return (struct npc_draw_data_s*)(entry + 0x20);
+        }
+    }
+
+    return NULL;
+}
+
+extern struct npc_draw_data_s* mNpc_LoadNPCTex(u16 npc_id, struct npc_draw_data_s* dst) {
+    int idx;
+    char name_buf[32];
+    int type;
+
+    type = ITEM_NAME_GET_TYPE(npc_id);
+    idx = 0;
+
+    if (type == NAME_TYPE_NPC) {
+        idx = (int)(npc_id - 0xE000);
+        if (idx < 0 || idx >= NPC_NUM_DELUXE) {
+            idx = 0;
+        }
+    } else {
+        /* TODO: debug print for unknown type */
+    }
+
+    if (l_npc_tex_heap == NULL) {
+        /* TODO: allocate heap */
+    }
+
+    if (l_npc_tex_heap != NULL) {
+        JC_JKRFileLoader_changeDirectory("/forest/npc");
+        sprintf(name_buf, "e%03d.bin", idx);
+        JC_JKRFileLoader_readGlbResource(dst, mNpc_NPC_TEX_BUF_SIZE, name_buf, 2);
+        /* TODO: endian swap */
+    }
+
+    return dst;
+}
+
+extern struct npc_draw_data_s* mNpc_LoadNPCTexAtIdx(u16 npc_id, int idx) {
+    u8* entry;
+    struct npc_draw_data_s* draw_data;
+    struct npc_draw_data_s* result;
+
+    entry = l_npc_tex_buf + (idx * mNpc_NPC_TEX_ENTRY_SIZE);
+    draw_data = (struct npc_draw_data_s*)(entry + 0x20);
+
+    result = mNpc_LoadNPCTex(npc_id, draw_data);
+    if (result == NULL) {
+        return NULL;
+    }
+
+    mNpc_UpdateNPCTexDataPointers(draw_data);
+    *(u16*)entry = npc_id;
+
+    return result;
+}
+
+extern struct npc_draw_data_s* mNpc_GetNPCTex(u16 npc_id) {
+    int i;
+    u8* entry;
+    u8* src;
+    u8* dst;
+
+    /* Check if already loaded */
+    for (i = 0; i < l_npc_tex_num; i++) {
+        entry = l_npc_tex_buf + (i * mNpc_NPC_TEX_ENTRY_SIZE);
+        if (*(u16*)entry == npc_id) {
+            return (struct npc_draw_data_s*)(entry + 0x20);
+        }
+    }
+
+    /* If we have room, load at the next available slot */
+    if (l_npc_tex_num < mNpc_NPC_TEX_MAX) {
+        mNpc_LoadNPCTexAtIdx(npc_id, l_npc_tex_num);
+        l_npc_tex_num++;
+        return (struct npc_draw_data_s*)(l_npc_tex_buf + ((l_npc_tex_num - 1) * mNpc_NPC_TEX_ENTRY_SIZE) + 0x20);
+    }
+
+    /* Buffer full - shift entries down and load at last slot */
+    for (i = 1; i < mNpc_NPC_TEX_MAX; i++) {
+        dst = l_npc_tex_buf + ((i - 1) * mNpc_NPC_TEX_ENTRY_SIZE);
+        src = l_npc_tex_buf + (i * mNpc_NPC_TEX_ENTRY_SIZE);
+        mem_copy(dst, src, mNpc_NPC_TEX_ENTRY_SIZE);
+        mNpc_UpdateNPCTexDataPointers((struct npc_draw_data_s*)(dst + 0x20));
+    }
+
+    mNpc_LoadNPCTexAtIdx(npc_id, mNpc_NPC_TEX_MAX - 1);
+    return (struct npc_draw_data_s*)(l_npc_tex_buf + ((mNpc_NPC_TEX_MAX - 1) * mNpc_NPC_TEX_ENTRY_SIZE) + 0x20);
+}
+
+extern void mNpc_ResetNPCTexBuf() {
+    Animal_c* animal = Save_Get(animals);
+    int i;
+
+    l_npc_tex_num = 0;
+    bzero(l_npc_tex_buf, sizeof(l_npc_tex_buf));
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        if (animal->id.npc_id != EMPTY_NO) {
+            mNpc_GetNPCTex(animal->id.npc_id);
+        }
+
+        animal++;
+    }
+
+    if (Save_Get(island).animal.id.npc_id != EMPTY_NO) {
+        mNpc_GetNPCTex(Save_Get(island).animal.id.npc_id);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
 
 static int l_mnpc_animal_idx = -1;
 

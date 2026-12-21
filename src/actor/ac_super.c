@@ -123,3 +123,12 @@ static void aSPR_actor_dt(ACTOR* actorx, GAME* game) {
 
 #include "../src/actor/ac_super_move.c_inc"
 #include "../src/actor/ac_super_draw.c_inc"
+
+#if VERSION >= VER_DELUXE
+extern void aSPR_request_close_door(SUPER_ACTOR* super) {
+    if (super->struct_class.action == aSPR_ACTION_OPEN_WAIT ||
+        super->struct_class.action == aSPR_ACTION_OPEN_DOOR) {
+        aSPR_setup_action(super, aSPR_ACTION_CLOSE_DOOR);
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

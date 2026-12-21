@@ -13,6 +13,7 @@
 #include "m_rcp.h"
 #include "libc64/math64.h"
 #include "libultra/libultra.h"
+#include "main.h"
 
 #define mFont_CC_FONT 0, 0, 0, PRIMITIVE, PRIMITIVE, 0, TEXEL0, 0
 #define mFont_CC_NOFONT 0, 0, 0, PRIMITIVE, 0, PRIMITIVE, TEXEL0, PRIMITIVE
@@ -135,6 +136,43 @@ extern int mFont_UnintToString(u8* str, int figure, u32 num, int figure_start, i
 extern int mFont_char_save_data_check(u8 c) {
     return c == CHAR_CONTROL_CODE || c == CHAR_MESSAGE_TAG;
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: remove whitespace from string (92B).
+ * Strips leading and trailing whitespace characters from the
+ * given string buffer, compacting it in place. Returns new length. */
+extern int mFont_remove_whitespace(u8* str, int len) {
+    int start = 0;
+    int end = len - 1;
+    int new_len;
+    int i;
+
+    /* Find first non-space character */
+    while (start < len && str[start] == CHAR_SPACE) {
+        start++;
+    }
+
+    if (start >= len) {
+        return 0;
+    }
+
+    /* Find last non-space character */
+    while (end > start && str[end] == CHAR_SPACE) {
+        end--;
+    }
+
+    new_len = end - start + 1;
+
+    /* Shift string to beginning */
+    if (start > 0) {
+        for (i = 0; i < new_len; i++) {
+            str[i] = str[start + i];
+        }
+    }
+
+    return new_len;
+}
+#endif /* VER_DELUXE */
 
 extern u8 mFont_small_to_capital(u8 small) {
     static const u8 tbl[56][2] = {

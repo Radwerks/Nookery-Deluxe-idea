@@ -4074,3 +4074,13 @@ extern int Na_GetSoundFrameCounter() {
 extern void Na_kazagurumaLevel(f32 kazagurumaSpeed) {
     sou_kazaguruma_speed = kazagurumaSpeed;
 }
+
+#if VERSION >= VER_DELUXE
+extern u8 Na_GetSceneMode(void) {
+    return sou_scene_mode;
+}
+
+extern void Na_FtrInstSeqRestart(void) {
+    /* Deluxe: stub for furniture instrument restart */
+}
+#endif

@@ -137,3 +137,13 @@ static void aTOL_free_clip_area() {
         Common_Set(clip.tools_clip, NULL);
     }
 }
+
+#if VERSION >= VER_DELUXE
+extern int aTOL_get_mtx_set_type_proc(int kind) {
+    if (kind >= TOOL_KEITAI) {
+        return 1;
+    }
+
+    return 0;
+}
+#endif /* VERSION >= VER_DELUXE */

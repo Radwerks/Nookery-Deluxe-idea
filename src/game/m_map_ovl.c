@@ -1,5 +1,6 @@
 #include "m_map_ovl.h"
 
+#include "dolphin/os/OSCache.h"
 #include "audio.h"
 #include "m_random_field.h"
 #include "m_field_info.h"
@@ -17,6 +18,7 @@
 
 #define mMP_MAP_OFFSET_X 11.7f
 #define mMP_MAP_OFFSET_Y 45.7f
+#include "_mem.h"
 
 extern u8 kan_tizu_f_TA_tex_txt[];
 extern u8 kan_tizu_tst1_TA_tex_txt[];
@@ -606,6 +608,368 @@ static mMP_Label_c* mMP_label_data[mMP_LABEL_NUM] = {
     &mMP_label_station, &mMP_label_junk,   &mMP_label_museum, &mMP_label_needle, &mMP_label_port,
 };
 
+#if VERSION >= VER_DELUXE
+typedef struct structure_info_entry_s {
+    u16 fg_min;
+    u16 fg_max;
+    u16 item_min;
+    u16 item_max;
+    Gfx* gfx;
+    f32 ofs_x;
+    f32 ofs_z;
+} mMP_StructureInfoEntry_c;
+#endif
+
+/* Structure overlay icons — model data not yet created, disabled for now */
+#if 0
+#define STRUCTURE_INFO_NUM 9
+
+typedef struct structure_pos_entry_s {
+    u16 item;
+    u8 ut_x;
+    u8 ut_z;
+} mMP_StructurePosEntry_c;
+
+#define STRUCTURE_POS_MAX 15
+
+extern Gfx kan_win_house_model[];
+extern Gfx kan_win_house2_model[];
+extern Gfx kan_win_shrine_model[];
+extern Gfx kan_win_museum2_model[];
+extern Gfx kan_win_police_model[];
+extern Gfx kan_win_dock_model[];
+extern Gfx kan_win_postoffice_model[];
+extern Gfx kan_win_tailor_model[];
+extern Gfx kan_win_shop_model[];
+
+static const mMP_StructureInfoEntry_c structure_info[STRUCTURE_INFO_NUM] = {
+    { 0x5800, 0x5803, 0xF0F3, 0xF0F6, kan_win_house_model, -1.0f, 0.0f },
+    { 0x5804, 0x5807, 0xF0F7, 0xF0FA, kan_win_house2_model, -2.0f, -4.0f },
+    { 0x5809, 0x5809, 0xF100, 0xF100, kan_win_shrine_model, 0.0f, -2.0f },
+    { 0x5825, 0x5825, 0xF103, 0xF103, kan_win_museum2_model, 0.0f, -4.0f },
+    { 0x5808, 0x5808, 0xF0FF, 0xF0FF, kan_win_police_model, -1.0f, -2.0f },
+    { 0x583B, 0x583B, 0xF115, 0xF115, kan_win_dock_model, -4.5f, -6.0f },
+    { 0x580C, 0x580C, 0xF101, 0xF101, kan_win_postoffice_model, 0.0f, 0.0f },
+    { 0x584A, 0x584A, 0xF120, 0xF120, kan_win_tailor_model, 0.0f, -4.0f },
+    { 0x584D, 0x584D, 0xF0FF, 0xF0FF, kan_win_shop_model, 0.0f, -4.0f },
+};
+#endif
+
+#if VERSION >= VER_DELUXE
+/* CI4 32x32 texture = 512 bytes per block */
+#define MAP_PREVIEW_TEX_SIZE 512
+static u8 block_preview_textures[FG_BLOCK_TOTAL_NUM * MAP_PREVIEW_TEX_SIZE] ATTRIBUTE_ALIGN(32);
+#endif
+
+#if VERSION >= VER_DELUXE
+
+/* Preview palette indices for type-based rendering */
+enum {
+    PREV_PAL_TRANSPARENT = 0,
+    PREV_PAL_GRASS       = 1,
+    PREV_PAL_DARK_GREEN  = 2,
+    PREV_PAL_MED_GREEN   = 3,
+    PREV_PAL_RIVER       = 4,
+    PREV_PAL_OCEAN       = 5,
+    PREV_PAL_CLIFF       = 6,
+    PREV_PAL_SAND        = 7,
+    PREV_PAL_TRACKS      = 8,
+    PREV_PAL_BUILDING    = 9,
+    PREV_PAL_SLOPE       = 10,
+    PREV_PAL_BRIDGE      = 11,
+    PREV_PAL_WATERFALL   = 12,
+    PREV_PAL_WHITE       = 13,
+    PREV_PAL_POOL        = 14,
+    PREV_PAL_LIGHT_GREEN = 15,
+};
+
+/* RGB5A3 colors for preview palette */
+static u16 preview_pal_colors[16] ATTRIBUTE_ALIGN(32) = {
+    0x0000, /* 0:  transparent */
+    0xC3B0, /* 1:  bright green (grass) */
+    0x9E87, /* 2:  dark green */
+    0xA2E8, /* 3:  medium green */
+    0x953C, /* 4:  blue (river) */
+    0x88B6, /* 5:  dark blue (ocean) */
+    0xC587, /* 6:  brown (cliff) */
+    0xEEF0, /* 7:  tan (sand/beach) */
+    0xB5AD, /* 8:  grey (tracks) */
+    0xE6D2, /* 9:  red-brown (building) */
+    0xD20A, /* 10: light brown (slope) */
+    0xBD45, /* 11: dark brown (bridge) */
+    0xAD7C, /* 12: cyan (waterfall) */
+    0xFFFF, /* 13: white */
+    0x9D5C, /* 14: teal (pool) */
+    0xB3B0, /* 15: light green */
+};
+
+/* Fill a 32x32 CI4 texture (512 bytes) with GX 8x8 tile swizzling.
+   stripe_dir: 0=none, 1=vertical, 2=horizontal, 3=corner SE, 4=corner SW */
+static void mMP_fillPreviewBlock(u8* dest, u8 base_color,
+                                 u8 stripe_color, int stripe_dir) {
+    int x;
+    int y;
+    int tile_x;
+    int tile_y;
+    int in_x;
+    int in_y;
+    int tile_idx;
+    int byte_ofs;
+    u8 color;
+    int is_stripe;
+    int i;
+
+    for (i = 0; i < MAP_PREVIEW_TEX_SIZE; i++) {
+        dest[i] = 0;
+    }
+
+    for (y = 0; y < 32; y++) {
+        for (x = 0; x < 32; x++) {
+            color = base_color;
+            is_stripe = FALSE;
+
+            switch (stripe_dir) {
+                case 1: /* vertical (south-flowing river) */
+                    if (x >= 12 && x <= 19) {
+                        is_stripe = TRUE;
+                    }
+                    break;
+                case 2: /* horizontal (east/west river) */
+                    if (y >= 12 && y <= 19) {
+                        is_stripe = TRUE;
+                    }
+                    break;
+                case 3: /* corner: vertical top + horizontal right */
+                    if ((x >= 12 && x <= 19 && y <= 19) ||
+                        (y >= 12 && y <= 19 && x >= 12)) {
+                        is_stripe = TRUE;
+                    }
+                    break;
+                case 4: /* corner: vertical top + horizontal left */
+                    if ((x >= 12 && x <= 19 && y <= 19) ||
+                        (y >= 12 && y <= 19 && x <= 19)) {
+                        is_stripe = TRUE;
+                    }
+                    break;
+            }
+
+            if (is_stripe) {
+                color = stripe_color;
+            }
+
+            /* CI4 GX tile swizzle: 8x8 tiles, 4 bits per pixel */
+            tile_x = x >> 3;
+            tile_y = y >> 3;
+            in_x = x & 7;
+            in_y = y & 7;
+            tile_idx = tile_y * 4 + tile_x;
+            byte_ofs = tile_idx * 32 + in_y * 4 + (in_x >> 1);
+
+            if (in_x & 1) {
+                dest[byte_ofs] |= (color & 0x0F);
+            } else {
+                dest[byte_ofs] |= ((color & 0x0F) << 4);
+            }
+        }
+    }
+}
+
+static void mMP_prepareBlockPreviewFromType(u8 block_type, u8* dest) {
+    u8 base;
+    u8 stripe;
+    int dir;
+
+    base = PREV_PAL_GRASS;
+    stripe = PREV_PAL_RIVER;
+    dir = 0;
+
+    switch (block_type) {
+        /* Flat grass */
+        case mFM_BLOCK_TYPE_FLAT:
+        case mFM_BLOCK_TYPE_PLAYER_HOUSE:
+            base = PREV_PAL_GRASS;
+            break;
+
+        /* Rivers - vertical (south-flowing) */
+        case mFM_BLOCK_TYPE_RIVER_SOUTH:
+            dir = 1;
+            break;
+        case mFM_BLOCK_TYPE_RIVER_SOUTH_BRIDGE:
+            dir = 1;
+            stripe = PREV_PAL_BRIDGE;
+            break;
+
+        /* Rivers - horizontal */
+        case mFM_BLOCK_TYPE_RIVER_EAST:
+        case mFM_BLOCK_TYPE_RIVER_WEST:
+            dir = 2;
+            break;
+        case mFM_BLOCK_TYPE_RIVER_EAST_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_WEST_BRIDGE:
+            dir = 2;
+            stripe = PREV_PAL_BRIDGE;
+            break;
+
+        /* River corners */
+        case mFM_BLOCK_TYPE_RIVER_SOUTH_EAST:
+        case mFM_BLOCK_TYPE_RIVER_EAST_SOUTH:
+        case mFM_BLOCK_TYPE_RIVER_SOUTH_EAST_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_EAST_SOUTH_BRIDGE:
+            dir = 3;
+            break;
+        case mFM_BLOCK_TYPE_RIVER_SOUTH_WEST:
+        case mFM_BLOCK_TYPE_RIVER_WEST_SOUTH:
+        case mFM_BLOCK_TYPE_RIVER_SOUTH_WEST_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_WEST_SOUTH_BRIDGE:
+            dir = 4;
+            break;
+
+        /* Cliff-river combos */
+        case mFM_BLOCK_TYPE_WATERFALL_STRAIGHT_CLIFF_HORIZONTAL:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_HORIZONTAL:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_HORIZONTAL_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_WEST_CLIFF_HORIZONTAL:
+        case mFM_BLOCK_TYPE_RIVER_WEST_CLIFF_HORIZONTAL_BRIDGE:
+            base = PREV_PAL_CLIFF;
+            dir = 2;
+            break;
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_VERTICAL_RIGHT:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_VERTICAL_RIGHT_BRIDGE:
+        case mFM_BLOCK_TYPE_WATERFALL_EAST_CLIFF_VERTICAL_RIGHT:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_VERTICAL_LEFT:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_VERTICAL_LEFT_BRIDGE:
+        case mFM_BLOCK_TYPE_WATERFALL_WEST_CLIFF_VERTICAL_LEFT:
+            base = PREV_PAL_CLIFF;
+            dir = 1;
+            break;
+
+        /* Cliff-river corners */
+        case mFM_BLOCK_TYPE_WATERFALL_STRAIGHT_CLIFF_BOTTOM_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_TOP_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_EAST_CLIFF_TOP_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_EAST_CLIFF_TOP_RIGHT_CORNER_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_WEST_CLIFF_TOP_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_WEST_CLIFF_TOP_RIGHT_CORNER_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_TOP_RIGHT_CORNER_BRIDGE:
+            base = PREV_PAL_CLIFF;
+            dir = 3;
+            break;
+        case mFM_BLOCK_TYPE_WATERFALL_STRAIGHT_CLIFF_TOP_LEFT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_BOTTOM_LEFT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_STRAIGHT_CLIFF_BOTTOM_LEFT_CORNER_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_EAST_CLIFF_TOP_LEFT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_EAST_CLIFF_TOP_LEFT_CORNER_BRIDGE:
+        case mFM_BLOCK_TYPE_RIVER_WEST_CLIFF_TOP_LEFT_CORNER:
+        case mFM_BLOCK_TYPE_RIVER_WEST_CLIFF_TOP_LEFT_CORNER_BRIDGE:
+        case mFM_BLOCK_TYPE_WATERFALL_WEST_CLIFF_BOTTOM_LEFT_CORNER:
+        case mFM_BLOCK_TYPE_WATERFALL_EAST_CLIFF_BOTTOM_RIGHT_CORNER:
+            base = PREV_PAL_CLIFF;
+            dir = 4;
+            break;
+
+        /* Pure cliffs */
+        case mFM_BLOCK_TYPE_CLIFF_HORIZONTAL:
+        case mFM_BLOCK_TYPE_CLIFF_BOTTOM_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_CLIFF_VERTICAL_RIGHT:
+        case mFM_BLOCK_TYPE_CLIFF_TOP_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_CLIFF_TOP_LEFT_CORNER:
+        case mFM_BLOCK_TYPE_CLIFF_VERTICAL_LEFT:
+        case mFM_BLOCK_TYPE_CLIFF_BOTTOM_LEFT_CORNER:
+            base = PREV_PAL_CLIFF;
+            break;
+
+        /* Slopes */
+        case mFM_BLOCK_TYPE_SLOPE_HORIZONTAL:
+        case mFM_BLOCK_TYPE_SLOPE_BOTTOM_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_SLOPE_VERTICAL_RIGHT:
+        case mFM_BLOCK_TYPE_SLOPE_TOP_RIGHT_CORNER:
+        case mFM_BLOCK_TYPE_SLOPE_TOP_LEFT_CORNER:
+        case mFM_BLOCK_TYPE_SLOPE_VERTICAL_LEFT:
+        case mFM_BLOCK_TYPE_SLOPE_BOTTOM_LEFT_CORNER:
+            base = PREV_PAL_SLOPE;
+            break;
+
+        /* Beach */
+        case mFM_BLOCK_TYPE_BEACH:
+        case mFM_BLOCK_TYPE_BEACH_RIVER:
+        case mFM_BLOCK_TYPE_BEACH_RIVER_BRIDGE:
+            base = PREV_PAL_SAND;
+            break;
+
+        /* Ocean / water */
+        case mFM_BLOCK_TYPE_OCEAN:
+        case mFM_BLOCK_TYPE_OCEAN_2:
+        case mFM_BLOCK_TYPE_OCEAN_3:
+        case mFM_BLOCK_TYPE_OCEAN_4:
+        case mFM_BLOCK_TYPE_OCEAN_5:
+        case mFM_BLOCK_TYPE_OCEAN_6:
+        case mFM_BLOCK_TYPE_OCEAN_7:
+        case mFM_BLOCK_TYPE_OCEAN_8:
+        case mFM_BLOCK_TYPE_ISLAND_LEFT:
+        case mFM_BLOCK_TYPE_ISLAND_RIGHT:
+        case mFM_BLOCK_TYPE_SEA_EXCEPTIONAL:
+        case mFM_BLOCK_TYPE_PORT:
+            base = PREV_PAL_OCEAN;
+            break;
+
+        /* Pools */
+        case mFM_BLOCK_TYPE_POOL_SOUTH:
+            base = PREV_PAL_GRASS;
+            stripe = PREV_PAL_POOL;
+            dir = 1;
+            break;
+        case mFM_BLOCK_TYPE_POOL_EAST:
+        case mFM_BLOCK_TYPE_POOL_WEST:
+            base = PREV_PAL_GRASS;
+            stripe = PREV_PAL_POOL;
+            dir = 2;
+            break;
+        case mFM_BLOCK_TYPE_POOL_SOUTH_EAST:
+        case mFM_BLOCK_TYPE_POOL_EAST_SOUTH:
+            base = PREV_PAL_GRASS;
+            stripe = PREV_PAL_POOL;
+            dir = 3;
+            break;
+        case mFM_BLOCK_TYPE_POOL_SOUTH_WEST:
+        case mFM_BLOCK_TYPE_POOL_WEST_SOUTH:
+            base = PREV_PAL_GRASS;
+            stripe = PREV_PAL_POOL;
+            dir = 4;
+            break;
+
+        /* Tracks */
+        case mFM_BLOCK_TYPE_TRACKS:
+        case mFM_BLOCK_TYPE_TRACKS_STATION:
+        case mFM_BLOCK_TYPE_TRACKS_DUMP:
+        case mFM_BLOCK_TYPE_TRACKS_RIVER:
+        case mFM_BLOCK_TYPE_TRACKS_RIVER_BRIDGE:
+        case mFM_BLOCK_TYPE_TRACKS6:
+        case mFM_BLOCK_TYPE_TRACKS7:
+        case mFM_BLOCK_TYPE_TRACKS8:
+        case mFM_BLOCK_TYPE_TRACKS9:
+            base = PREV_PAL_TRACKS;
+            break;
+
+        /* Buildings */
+        case mFM_BLOCK_TYPE_TRACKS_SHOP:
+        case mFM_BLOCK_TYPE_TRACKS_POST_OFFICE:
+        case mFM_BLOCK_TYPE_SHRINE:
+        case mFM_BLOCK_TYPE_POLICE_BOX:
+        case mFM_BLOCK_TYPE_MUSEUM:
+        case mFM_BLOCK_TYPE_NEEDLEWORK:
+            base = PREV_PAL_BUILDING;
+            break;
+
+        /* Border cliffs (shouldn't appear in FG blocks but handle gracefully) */
+        default:
+            base = PREV_PAL_DARK_GREEN;
+            break;
+    }
+
+    mMP_fillPreviewBlock(dest, base, stripe, dir);
+}
+#endif
+
 static int mMP_check_layer(f32 y) {
     int layer;
 
@@ -680,6 +1044,35 @@ static void mMP_make_max_no_table(int* max_no_table, int count) {
     }
 }
 
+static void mMP_make_max_no_table_select(int* max_no_table, int count, mFM_combination_c* combi_table) {
+    int i;
+    int j = 0;
+    int bz;
+    int bx;
+
+    for (i = 0; i < count; i++) {
+        max_no_table[i] = mFM_BLOCK_TYPE_FLAT;
+    }
+
+    for (bz = 1; bz < mMP_BLOCKZ_MAX; bz++) {
+        for (bx = 1; bx < FG_BLOCK_X_NUM + 1; bx++) {
+            u16 raw = *(u16*)&combi_table[bz * (FG_BLOCK_X_NUM + 2) + bx];
+            int combo_type = (raw >> 2) & 0x3FFF;
+            u8 type = data_combi_table[combo_type].type;
+
+            if (mMP_check_bg_kind(type) == TRUE) {
+                max_no_table[0] = type;
+                max_no_table++;
+                j++;
+            }
+
+            if (j >= count) {
+                return;
+            }
+        }
+    }
+}
+
 static void mMP_dma_texture(u8** texture_pp, int type) {
     *texture_pp = l_map_texture[type];
 }
@@ -689,6 +1082,17 @@ static void mMP_set_map_texture_pal(mMP_Ovl_c* map_ovl) {
     int i;
 
     mMP_make_max_no_table(max_no_table, FG_BLOCK_TOTAL_NUM);
+    for (i = 0; i < FG_BLOCK_TOTAL_NUM; i++) {
+        map_ovl->map_pal[i] = l_map_pal[max_no_table[i]];
+        mMP_dma_texture(&map_ovl->map_texture[i], max_no_table[i]);
+    }
+}
+
+static void mMP_set_map_texture_pal_select(mMP_Ovl_c* map_ovl, mFM_combination_c* combi_table) {
+    int max_no_table[FG_BLOCK_TOTAL_NUM];
+    int i;
+
+    mMP_make_max_no_table_select(max_no_table, FG_BLOCK_TOTAL_NUM, combi_table);
     for (i = 0; i < FG_BLOCK_TOTAL_NUM; i++) {
         map_ovl->map_pal[i] = l_map_pal[max_no_table[i]];
         mMP_dma_texture(&map_ovl->map_texture[i], max_no_table[i]);
@@ -955,8 +1359,25 @@ static void mMP_move_Play(Submenu* submenu, mSM_MenuInfo_c* menu) {
     int trigger = ovl->menu_control.trigger;
     mMP_Ovl_c* map_ovl = ovl->map_ovl;
     int cursor_moved = FALSE;
+    int exit_map = FALSE;
 
+#if VERSION >= VER_DELUXE
+    if (menu->data0 == 2) {
+        /* Preview mode: A=accept, B=next layout */
+        if (trigger & BUTTON_A) {
+            menu->data1 = 0; /* accepted */
+            exit_map = TRUE;
+        } else if (trigger & BUTTON_B) {
+            menu->data1 = 1; /* rejected, show next */
+            exit_map = TRUE;
+        }
+    } else
+#endif
     if ((trigger & (BUTTON_A | BUTTON_B | BUTTON_START)) || (menu->data0 == 1 && (trigger & BUTTON_X))) {
+        exit_map = TRUE;
+    }
+
+    if (exit_map) {
         mMP_close(submenu, menu);
     } else if (trigger & BUTTON_CLEFT) {
         if (map_ovl->sel_bx != 0) {
@@ -1163,6 +1584,92 @@ static void mMP_set_map_dl(GRAPH* graph, mMP_Ovl_c* map_ovl) {
     CLOSE_DISP(graph);
 }
 
+#if 0 /* VER_DELUXE structure models not available */
+static void mMP_set_map_block_preview_structure_dl(GRAPH* graph) {
+    Gfx* gfx;
+    int i;
+    f32 ut_size_x = mMP_BLOCK_SIZE_F / (f32)UT_X_NUM;
+    f32 ut_size_z = mMP_BLOCK_SIZE_F / (f32)UT_Z_NUM;
+    f32 half_block = 0.5f * mMP_BLOCK_SIZE_F;
+    f32 z_depth = 140.0f;
+    f32 scale_val = 16.0f;
+
+    OPEN_DISP(graph);
+    gfx = NOW_POLY_OPA_DISP;
+
+    gSPDisplayList(gfx++, kan_win_mode);
+
+    Matrix_push();
+
+    for (i = 0; i < structure_num; i++) {
+        mMP_StructurePosEntry_c* pos = &structure_pos[i];
+        const mMP_StructureInfoEntry_c* info;
+        f32 x;
+        f32 y;
+
+        info = &structure_info[pos->item];
+
+        x = (f32)pos->ut_x * ut_size_x + info->ofs_x;
+        y = -(f32)pos->ut_z * ut_size_z + info->ofs_z;
+
+        Matrix_push();
+        Matrix_translate(x + 11.7f, y + 45.7f - half_block, z_depth, MTX_MULT);
+        Matrix_scale(scale_val, scale_val, scale_val, MTX_MULT);
+
+        gSPMatrix(gfx++, _Matrix_to_Mtx_new(graph), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPDisplayList(gfx++, info->gfx);
+
+        Matrix_pull();
+    }
+
+    Matrix_pull();
+    SET_POLY_OPA_DISP(gfx);
+    CLOSE_DISP(graph);
+}
+#endif
+
+#if VERSION >= VER_DELUXE
+static void mMP_set_map_block_preview_dl(GRAPH* graph, mMP_Ovl_c* map_ovl) {
+    int bz;
+    int bx;
+    int block = 0;
+    Gfx* gfx;
+
+    OPEN_DISP(graph);
+
+    gfx = NOW_POLY_OPA_DISP;
+
+    gDPSetTextureAdjustMode(gfx++, G_TA_DOLPHIN);
+    gSPDisplayList(gfx++, kan_tizu_mode);
+
+    Matrix_push();
+    Matrix_translate(11.7f, 45.7f, 0.0f, MTX_MULT);
+
+    for (bz = 0; bz < FG_BLOCK_Z_NUM; bz++) {
+        for (bx = 0; bx < FG_BLOCK_X_NUM; bx++) {
+            gSPSegment(gfx++, ANIME_1_TXT_SEG, &block_preview_textures[block * MAP_PREVIEW_TEX_SIZE]);
+            gSPSegment(gfx++, ANIME_2_TXT_SEG, preview_pal_colors);
+            gSPMatrix(gfx++, _Matrix_to_Mtx_new(graph), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+            gSPDisplayList(gfx++, kan_tizu_model);
+
+            Matrix_translate(mMP_BLOCK_SIZE_F, 0.0f, 0.0f, MTX_MULT);
+            block++;
+        }
+
+        Matrix_translate((-mMP_BLOCK_SIZE_F) * FG_BLOCK_X_NUM, -mMP_BLOCK_SIZE_F, 0.0f, MTX_MULT);
+    }
+
+    Matrix_pull();
+    gDPSetTextureAdjustMode(gfx++, G_TA_N64);
+
+    gSPEndDisplayList(gfx++);
+
+    SET_POLY_OPA_DISP(gfx);
+
+    CLOSE_DISP(graph);
+}
+#endif
+
 static void mMP_set_cursol_dl(GRAPH* graph, mMP_Ovl_c* map_ovl, f32 base_x, f32 base_y) {
     static int col_g[mMP_CURSOR_FRAMES] = { 0, 1, 2, 5, 10, 20, 50, 75, 90, 100, 90, 75, 50, 20, 10, 5, 2, 1 };
 
@@ -1200,6 +1707,60 @@ static void mMP_set_cursol_dl(GRAPH* graph, mMP_Ovl_c* map_ovl, f32 base_x, f32 
     SET_POLY_OPA_DISP(gfx);
 
     CLOSE_DISP(graph);
+}
+
+static void mMP_set_label_word_dl(GAME* game, u8* str, int str_len, const rgb8_t* color, f32 x, f32 y, f32 scale_x) {
+    mFont_SetLineStrings(game, str, str_len, x, y, color->r, color->g, color->b, 255, TRUE, FALSE, scale_x, 0.75f,
+                         mFont_MODE_POLY);
+}
+
+static void mMP_set_label_building_dl(GAME* game, mMP_LabelWord_c* word, f32 x, f32 y) {
+    static const rgb8_t building_color = { 120, 95, 205 };
+
+    mMP_set_label_word_dl(game, word->str, word->str_len, &building_color, x, y, 0.75f);
+}
+
+static void mMP_set_label_resident_dl(GAME* game, mMP_LabelInfo_c* label_info, mMP_ResidentInfo_c** resident_p,
+                                      f32 x, f32 y) {
+    static const rgb8_t sex_color[3] = {
+        { 60, 155, 225 },
+        { 255, 105, 210 },
+        { 255, 75, 40 },
+    };
+    static const rgb8_t unoccupied_color = { 165, 145, 140 };
+
+    f32 scale_max = 0.75f;
+    f32 width_max = 54.0f;
+    int i;
+
+    for (i = 0; i < label_info->label_cnt; i++) {
+        int width;
+        f32 scale_x;
+        const rgb8_t* color;
+        s8 sex;
+
+        width = mFont_GetStringWidth((*resident_p)->name, PLAYER_NAME_LEN, TRUE);
+        if (width <= 0) {
+            scale_x = scale_max;
+        } else {
+            scale_x = width_max / (f32)width;
+            if (scale_x > scale_max) {
+                scale_x = scale_max;
+            }
+        }
+
+        sex = (*resident_p)->sex;
+        if (sex != -1) {
+            color = &sex_color[sex];
+        } else {
+            color = &unoccupied_color;
+        }
+
+        mMP_set_label_word_dl(game, (*resident_p)->name, PLAYER_NAME_LEN, color, x, y, scale_x);
+
+        y += 12.0f;
+        resident_p++;
+    }
 }
 
 static void mMP_set_label_dl(GAME* game, mMP_LabelInfo_c* label_info, f32 xpos, f32 ypos) {
@@ -1268,6 +1829,22 @@ static void mMP_set_base_dl(GRAPH* graph, mSM_MenuInfo_c* menu) {
 
     SET_POLY_OPA_DISP(gfx);
     CLOSE_DISP(graph);
+}
+
+static void mMP_update_acre_label_vertices(Vtx* vtx, int s, int t) {
+    u16 s0 = (u16)(s * 32);
+    u16 t0 = (u16)(t * 32);
+    u16 s1 = (u16)((s + 32) * 32);
+    u16 t1 = (u16)((t + 32) * 32);
+
+    vtx[0].v.tc[0] = s0;
+    vtx[0].v.tc[1] = t0;
+    vtx[1].v.tc[0] = s0;
+    vtx[1].v.tc[1] = t1;
+    vtx[2].v.tc[0] = s1;
+    vtx[2].v.tc[1] = t0;
+    vtx[3].v.tc[0] = s1;
+    vtx[3].v.tc[1] = t1;
 }
 
 static void mMP_set_win_dl(GRAPH* graph, mMP_Ovl_c* map_ovl, mMP_LabelInfo_c* label_info) {
@@ -1347,14 +1924,16 @@ static void mMP_set_label_top_dl(GRAPH* graph, mMP_LabelInfo_c* label_info) {
 }
 
 static void mMP_set_dl(Submenu* submenu, GAME* game, mSM_MenuInfo_c* menu) {
-    static u8 land_color[2][4] = {
+    static u8 land_color[3][4] = {
         { 255, 0, 255, 255 },
         { 60, 60, 255, 255 },
+        { 255, 255, 255, 255 },
     };
 
     GRAPH* graph = game->graph;
     mMP_Ovl_c* map_ovl = submenu->overlay->map_ovl;
-    u8* col = land_color[menu->data0];
+    int color_idx = menu->data0;
+    u8* col;
     mMP_LabelInfo_c* label_info = &map_ovl->label_info[map_ovl->sel_bz][map_ovl->sel_bx];
     u8* land_name;
     f32 xpos = menu->position[0];
@@ -1362,26 +1941,63 @@ static void mMP_set_dl(Submenu* submenu, GAME* game, mSM_MenuInfo_c* menu) {
     f32 str_xpos;
     f32 str_ypos;
 
+    if (color_idx > 2) {
+        color_idx = 0;
+    }
+    col = land_color[color_idx];
+
     Matrix_scale(16.0f, 16.0f, 1.0f, MTX_LOAD);
     Matrix_translate(xpos, ypos, 140.0f, MTX_MULT);
 
     mMP_set_base_dl(graph, menu);
     mMP_set_map_dl(graph, map_ovl);
     mMP_set_win_dl(graph, map_ovl, label_info);
-    mMP_set_label_top_dl(graph, label_info);
-    mMP_set_house_dl(graph, map_ovl, xpos, ypos);
+#if VERSION >= VER_DELUXE
+    if (menu->data0 != 2)
+#endif
+    {
+        mMP_set_label_top_dl(graph, label_info);
+        mMP_set_house_dl(graph, map_ovl, xpos, ypos);
+    }
     mMP_set_cursol_dl(graph, map_ovl, xpos, ypos);
 
     (*submenu->overlay->set_char_matrix_proc)(graph);
 
-    /* draw town name */
-    land_name = Save_Get(land_info.name);
     str_xpos = (xpos + -136.0f) + 24.0f;
     str_ypos = (ypos + 102.0f) + -29.0f;
-    mFont_SetLineStrings(game, land_name, map_ovl->land_name_str_len, str_xpos + 160.0f, 120.0f - str_ypos, col[0],
-                         col[1], col[2], 255, FALSE, TRUE, 1.0f, 1.0f, mFont_MODE_POLY);
 
-    mMP_set_label_dl(game, label_info, xpos, ypos);
+#if VERSION >= VER_DELUXE
+    if (menu->data0 == 2) {
+        /* Preview mode: show "Map N" and button hints instead of town name */
+        static u8 map_str[] = { CHAR_M, CHAR_a, CHAR_p, CHAR_SPACE, CHAR_ONE };
+        static u8 hint_str[] = {
+            CHAR_A, CHAR_COLON, CHAR_S, CHAR_e, CHAR_l, CHAR_e, CHAR_c, CHAR_t,
+            CHAR_SPACE, CHAR_SPACE,
+            CHAR_B, CHAR_COLON, CHAR_N, CHAR_e, CHAR_x, CHAR_t
+        };
+
+        map_str[4] = CHAR_ONE + (u8)((menu->data3 & 3));
+        /* Map counter in bright yellow at town name position */
+        mFont_SetLineStrings(game, map_str, 5, str_xpos + 160.0f, 120.0f - str_ypos,
+                             255, 255, 60, 255, FALSE, TRUE, 1.2f, 1.2f, mFont_MODE_POLY);
+        /* Button hints below in white */
+        mFont_SetLineStrings(game, hint_str, 16, str_xpos + 160.0f - 16.0f, 120.0f - str_ypos + 16.0f,
+                             255, 255, 255, 220, FALSE, TRUE, 0.75f, 0.75f, mFont_MODE_POLY);
+    } else
+#endif
+    {
+        /* draw town name */
+        land_name = Save_Get(land_info.name);
+        mFont_SetLineStrings(game, land_name, map_ovl->land_name_str_len, str_xpos + 160.0f, 120.0f - str_ypos, col[0],
+                             col[1], col[2], 255, FALSE, TRUE, 1.0f, 1.0f, mFont_MODE_POLY);
+    }
+
+#if VERSION >= VER_DELUXE
+    if (menu->data0 != 2)
+#endif
+    {
+        mMP_set_label_dl(game, label_info, xpos, ypos);
+    }
 }
 
 static void mMP_map_ovl_draw(Submenu* submenu, GAME* game) {
@@ -1392,11 +2008,78 @@ static void mMP_map_ovl_draw(Submenu* submenu, GAME* game) {
     mMP_set_dl(submenu, game, menu);
 }
 
+#if VERSION >= VER_DELUXE
+extern void mMP_map_ovl_init_block_preview(void) {
+    int bz;
+    int bx;
+    int offset;
+    int block_idx;
+
+    offset = 0;
+    for (bz = 0; bz < FG_BLOCK_Z_NUM; bz++) {
+        for (bx = 0; bx < FG_BLOCK_X_NUM; bx++) {
+            block_idx = (bz + 1) * BLOCK_X_NUM + (bx + 1);
+            mMP_prepareBlockPreviewFromType(
+                g_block_type_p[block_idx],
+                &block_preview_textures[offset]);
+            offset += MAP_PREVIEW_TEX_SIZE;
+        }
+    }
+
+    /* Flush CPU cache to main memory so GX can read the textures */
+    DCStoreRange(block_preview_textures, sizeof(block_preview_textures));
+    DCStoreRange(preview_pal_colors, sizeof(preview_pal_colors));
+}
+#endif
+
 extern void mMP_map_ovl_set_proc(Submenu* submenu) {
     Submenu_Overlay_c* overlay = submenu->overlay;
 
     overlay->menu_control.menu_move_func = &mMP_map_ovl_move;
     overlay->menu_control.menu_draw_func = &mMP_map_ovl_draw;
+}
+
+static void mMP_set_preview_init_data(mMP_Ovl_c* map_ovl) {
+    mMP_LabelInfo_c* label_info = (mMP_LabelInfo_c*)map_ovl->label_info;
+    int i;
+    int bx;
+    int bz;
+    int block;
+    int block_idx;
+    u8 block_type;
+
+    /* Default cursor to center of map */
+    map_ovl->player_bx = 2;
+    map_ovl->player_bz = 2;
+    map_ovl->sel_bx = 2;
+    map_ovl->sel_bz = 2;
+    map_ovl->map_cursor_current_xpos = 2.0f * mMP_BLOCK_SIZE_F;
+    map_ovl->map_cursor_current_zpos = -2.0f * mMP_BLOCK_SIZE_F;
+    map_ovl->cursor_frame = 0;
+    map_ovl->map_cursor_target_xpos = map_ovl->map_cursor_current_xpos;
+    map_ovl->map_cursor_target_zpos = map_ovl->map_cursor_current_zpos;
+
+    /* Clear labels — no residents/buildings to show in preview */
+    for (i = 0; i < FG_BLOCK_TOTAL_NUM; i++, label_info++) {
+        label_info->label_cnt = 0;
+    }
+
+    /* Populate map textures from block types using the existing lookup tables */
+    block = 0;
+    for (bz = 0; bz < FG_BLOCK_Z_NUM; bz++) {
+        for (bx = 0; bx < FG_BLOCK_X_NUM; bx++) {
+            block_idx = (bz + 1) * BLOCK_X_NUM + (bx + 1);
+            block_type = g_block_type_p[block_idx];
+            if (block_type >= mFM_BLOCK_TYPE_NUM) {
+                block_type = mFM_BLOCK_TYPE_FLAT;
+            }
+            map_ovl->map_texture[block] = l_map_texture[block_type];
+            map_ovl->map_pal[block] = l_map_pal[block_type];
+            block++;
+        }
+    }
+
+    map_ovl->land_name_str_len = mMl_strlen(Save_Get(land_info.name), LAND_NAME_SIZE, CHAR_SPACE);
 }
 
 static void mMP_map_ovl_init(Submenu* submenu) {
@@ -1407,7 +2090,14 @@ static void mMP_map_ovl_init(Submenu* submenu) {
     (*submenu->overlay->move_chg_base_proc)(menu, mSM_MOVE_IN_TOP);
 
     sAdo_SysTrgStart(0x17C);
-    mMP_set_init_data(submenu->overlay->map_ovl, menu);
+#if VERSION >= VER_DELUXE
+    if (menu->data0 == 2) {
+        mMP_set_preview_init_data(submenu->overlay->map_ovl);
+    } else
+#endif
+    {
+        mMP_set_init_data(submenu->overlay->map_ovl, menu);
+    }
 }
 
 extern void mMP_map_ovl_construct(Submenu* submenu) {

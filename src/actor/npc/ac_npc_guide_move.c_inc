@@ -362,15 +362,35 @@ static void aNGD_time_menu_close_wait(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
 
 static void aNGD_msg_win_open_wait(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
     static int msg_no[] = { 0x2AE5, 0x2ACA, 0x2AE4 };
+#if VERSION >= VER_DELUXE
+    /* In Deluxe, go to skintone selection before sex select */
+    static int next_act_idx[] = {
+        aNGD_ACTION_CONFIRM_INPUT_DATA,
+        aNGD_ACTION_SKINTONE_MENU_OPEN_WAIT,
+        aNGD_ACTION_CONFIRM_INPUT_DATA,
+    };
+#else
     static int next_act_idx[] = {
         aNGD_ACTION_CONFIRM_INPUT_DATA,
         aNGD_ACTION_SEX_SELECT_WAIT,
         aNGD_ACTION_CONFIRM_INPUT_DATA,
     };
+#endif
     mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
 
     if (mMsg_Check_not_series_main_wait(msg_p) == TRUE) {
         int idx = -1;
+
+#if VERSION >= VER_DELUXE
+        if (guide->next_action == aNGD_ACTION_SKINTONE_MENU_CLOSE_WAIT) {
+            /* After skin tone picker, proceed to sex select dialogue */
+            mMsg_Unset_LockContinue(msg_p);
+            mMsg_Set_continue_msg_num(msg_p, msg_no[1]);
+            mMsg_Set_ForceNext(msg_p);
+            aNGD_setupAction(guide, play, aNGD_ACTION_SEX_SELECT_WAIT);
+            return;
+        }
+#endif
 
         switch (guide->next_action) {
             case aNGD_ACTION_TIME_MENU_CLOSE_WAIT:
@@ -386,9 +406,17 @@ static void aNGD_msg_win_open_wait(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
 
         if (idx >= 0) {
             mMsg_Unset_LockContinue(msg_p);
-            mMsg_Set_continue_msg_num(msg_p, msg_no[idx]);
-            mMsg_Set_ForceNext(msg_p);
-            aNGD_setupAction(guide, play, next_act_idx[idx]);
+#if VERSION >= VER_DELUXE
+            if (next_act_idx[idx] == aNGD_ACTION_SKINTONE_MENU_OPEN_WAIT) {
+                /* Before skin tone: skip message flash, go directly to picker */
+                aNGD_setupAction(guide, play, next_act_idx[idx]);
+            } else
+#endif
+            {
+                mMsg_Set_continue_msg_num(msg_p, msg_no[idx]);
+                mMsg_Set_ForceNext(msg_p);
+                aNGD_setupAction(guide, play, next_act_idx[idx]);
+            }
         }
     }
 }
@@ -452,7 +480,16 @@ static void aNGD_sex_select_wait(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
             case mChoice_CHOICE1: // female
                 aNGD_setupAction(guide, play, aNGD_ACTION_SEX_SELECT_WAIT2);
                 break;
+#if VERSION >= VER_DELUXE
+            case mChoice_CHOICE2: // "it's complicated"
+                Now_Private->gender = mPr_SEX_OTHER;
+                guide->next_action = aNGD_ACTION_CNAME_MENU_OPEN_WAIT;
+                aNGD_setupAction(guide, play, aNGD_ACTION_SDON_AND_PB_WAIT);
+                break;
+            case mChoice_CHOICE3: // 'That's not right'
+#else
             case mChoice_CHOICE2: // 'That's not right'
+#endif
                 guide->next_action = aNGD_ACTION_PNAME_MENU_OPEN_WAIT;
                 aNGD_setupAction(guide, play, aNGD_ACTION_SDON_AND_PB_WAIT);
                 break;
@@ -765,6 +802,155 @@ static void aNGD_last_talk_end_wait_init(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play
     guide->npc_class.right_hand.item_actor_p = NULL;
 }
 
+#if VERSION >= VER_DELUXE
+
+static void aNGD_select_after_init(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    mMsg_REQUEST_MAIN_APPEAR_WAIT_TYPE1();
+}
+
+static void aNGD_skintone_select_after(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (mMsg_Check_not_series_main_wait(msg_p) == TRUE) {
+        mMsg_Unset_LockContinue(msg_p);
+        aNGD_setupAction(guide, play, aNGD_ACTION_SEX_SELECT_WAIT);
+    }
+}
+
+static void aNGD_skintone_menu_open_wait_init(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    mMsg_Set_LockContinue(msg_p);
+    mMsg_request_main_disappear_wait_type1(msg_p);
+}
+
+static void aNGD_skintone_menu_close_wait_init(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    Submenu* submenu = &play->submenu;
+
+    mSM_open_submenu(submenu, mSM_OVL_SKINTONE, 0, 0);
+}
+
+static void aNGD_skintone_menu_close_wait(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    if (play->submenu.open_flag == FALSE) {
+        /* Follow vanilla pattern: go to MSG_WIN_OPEN_WAIT to properly set up sex select msg */
+        guide->next_action = aNGD_ACTION_SKINTONE_MENU_CLOSE_WAIT;
+        aNGD_setupAction(guide, play, aNGD_ACTION_MSG_WIN_OPEN_WAIT);
+    }
+}
+
+static void aNGD_cname_select_after(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (mMsg_Check_not_series_main_wait(msg_p) == TRUE) {
+        mMsg_Unset_LockContinue(msg_p);
+        /* After confirming town name, proceed to map layout selection */
+        aNGD_setupAction(guide, play, aNGD_ACTION_MAP_MENU_OPEN_WAIT);
+    }
+}
+
+/* --- Map layout preview: 4 pre-generated layouts, A=accept, B=next --- */
+
+#define aNGD_MAP_LAYOUT_COUNT 4
+
+/* Saved block types for each layout (used for map rendering) */
+static u8 l_preview_block_types[aNGD_MAP_LAYOUT_COUNT][BLOCK_TOTAL_NUM];
+/* Saved block kinds for each layout (used for field init terrain placement) */
+static int l_preview_block_kinds[aNGD_MAP_LAYOUT_COUNT][BLOCK_TOTAL_NUM];
+/* Saved combo table for each layout (used for field init on accept) */
+static mFM_combination_c l_preview_combi[aNGD_MAP_LAYOUT_COUNT][BLOCK_TOTAL_NUM];
+/* Current layout index (0-3) */
+static int l_preview_layout_idx;
+
+/* Save the current layout's block types + combo table at the given slot */
+static void aNGD_save_preview_layout(int slot) {
+    int i;
+    mFM_combination_c* combi_table = Save_Get(combi_table[0]);
+
+    for (i = 0; i < BLOCK_TOTAL_NUM; i++) {
+        l_preview_block_types[slot][i] = g_block_type_p[i];
+        l_preview_block_kinds[slot][i] = g_block_kind_p[i];
+        l_preview_combi[slot][i] = combi_table[i];
+    }
+}
+
+/* Restore a saved layout's block types + combo table from the given slot */
+static void aNGD_restore_preview_layout(int slot) {
+    int i;
+    mFM_combination_c* combi_table = Save_Get(combi_table[0]);
+
+    for (i = 0; i < BLOCK_TOTAL_NUM; i++) {
+        g_block_type_p[i] = l_preview_block_types[slot][i];
+        g_block_kind_p[i] = l_preview_block_kinds[slot][i];
+        combi_table[i] = l_preview_combi[slot][i];
+    }
+    mFM_field_layout_preset = TRUE;
+}
+
+static void aNGD_map_select_after(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (mMsg_Check_not_series_main_wait(msg_p) == TRUE) {
+        mMsg_Unset_LockContinue(msg_p);
+        /* Resume normal Rover animation sequence (standup, walk, phone, door, etc.)
+         * INTRO_SKIP_CHECK is reached later via LAST_TALK_END_WAIT */
+        aNGD_setupAction(guide, play, aNGD_ACTION_STANDUP_START_WAIT);
+    }
+}
+
+static void aNGD_map_menu_open_wait_init(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+    int i;
+
+    /* Pre-generate 4 random town layouts */
+    for (i = 0; i < aNGD_MAP_LAYOUT_COUNT; i++) {
+        mFM_GeneratePreviewLayout(&play->game);
+        aNGD_save_preview_layout(i);
+    }
+
+    /* Start with layout 0 */
+    l_preview_layout_idx = 0;
+    aNGD_restore_preview_layout(0);
+
+    mMsg_Set_LockContinue(msg_p);
+    mMsg_request_main_disappear_wait_type1(msg_p);
+    guide->next_action = aNGD_ACTION_MAP_MENU_CLOSE_WAIT;
+}
+
+static void aNGD_map_menu_open_wait(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (mMsg_Check_not_series_main_wait(msg_p) == TRUE) {
+        aNGD_setupAction(guide, play, aNGD_ACTION_MAP_MENU_CLOSE_WAIT);
+    }
+}
+
+static void aNGD_map_menu_close_wait_init(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    Submenu* submenu = &play->submenu;
+
+    /* Restore current layout's block data (for map texture rendering) */
+    aNGD_restore_preview_layout(l_preview_layout_idx);
+    mSM_open_submenu_new2(submenu, mSM_OVL_MAP, 2, 0, NULL, l_preview_layout_idx);
+}
+
+static void aNGD_map_menu_close_wait(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
+    if (play->submenu.open_flag == FALSE) {
+        Submenu_Overlay_c* ovl = play->submenu.overlay;
+        mSM_MenuInfo_c* menu = &ovl->menu_info[mSM_OVL_MAP];
+
+        if (menu->data1 == 1) {
+            /* Player rejected — advance to next layout (wraps after 4) */
+            l_preview_layout_idx = (l_preview_layout_idx + 1) % aNGD_MAP_LAYOUT_COUNT;
+            aNGD_setupAction(guide, play, aNGD_ACTION_MAP_MENU_CLOSE_WAIT);
+        } else {
+            /* Player accepted — restore chosen layout and proceed */
+            aNGD_restore_preview_layout(l_preview_layout_idx);
+            aNGD_setupAction(guide, play, aNGD_ACTION_MAP_SELECT_AFTER);
+        }
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aNGD_scene_change_wait_init(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play) {
     u8 term;
     int town_day;
@@ -870,6 +1056,16 @@ static void aNGD_init_proc(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play, int action) 
         &aNGD_sitdown2_init,
         &aNGD_last_talk_end_wait_init,
         &aNGD_scene_change_wait_init,
+
+#if VERSION >= VER_DELUXE
+        &aNGD_select_after_init,                /* SKINTONE_SELECT_AFTER */
+        &aNGD_skintone_menu_open_wait_init,     /* SKINTONE_MENU_OPEN_WAIT */
+        &aNGD_skintone_menu_close_wait_init,    /* SKINTONE_MENU_CLOSE_WAIT */
+        (aNGD_INIT_PROC)&none_proc1,           /* CNAME_SELECT_AFTER */
+        &aNGD_select_after_init,                /* MAP_SELECT_AFTER */
+        &aNGD_map_menu_open_wait_init,          /* MAP_MENU_OPEN_WAIT */
+        &aNGD_map_menu_close_wait_init,         /* MAP_MENU_CLOSE_WAIT */
+#endif
     };
 
     (*init_proc[action])(guide, play);
@@ -911,6 +1107,16 @@ static void aNGD_setupAction(NPC_GUIDE_ACTOR* guide, GAME_PLAY* play, int action
         &aNGD_sitdown2,
         &aNGD_last_talk_end_wait,
         (aNGD_PROC)&none_proc1,
+
+#if VERSION >= VER_DELUXE
+        &aNGD_skintone_select_after,            /* SKINTONE_SELECT_AFTER */
+        &aNGD_time_menu_open_wait,              /* SKINTONE_MENU_OPEN_WAIT (reuse: action+1 pattern) */
+        &aNGD_skintone_menu_close_wait,         /* SKINTONE_MENU_CLOSE_WAIT */
+        &aNGD_cname_select_after,               /* CNAME_SELECT_AFTER */
+        &aNGD_map_select_after,                 /* MAP_SELECT_AFTER */
+        &aNGD_time_menu_open_wait,              /* MAP_MENU_OPEN_WAIT (reuse: CHECK_MAIN_WAIT + action+1) */
+        &aNGD_map_menu_close_wait,              /* MAP_MENU_CLOSE_WAIT */
+#endif
     };
 
     guide->action = action;

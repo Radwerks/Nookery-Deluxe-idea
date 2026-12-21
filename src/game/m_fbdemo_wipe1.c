@@ -5,6 +5,7 @@
 #include "libultra/libultra.h"
 #include "m_common_data.h"
 #include "m_rcp.h"
+#include "main.h"
 
 #ifdef TARGET_PC
 Vtx wipe1_v[0x190 / sizeof(Vtx)];
@@ -151,9 +152,14 @@ void fbdemo_wipe1_startup(fbdemo_wipe1* this) {
   } else {
     this->texY = (int)(153.0f * (1 << 2));
   }
-
+#if VERSION >= VER_DELUXE
+  guPerspective(&this->projection, &this->normal, 60.0f,
+                widescreen_enabled ? (16.0f / 9.0f) : 1.33333337307f,
+                10.0f, 12800.0f, 1.0f);
+#else
   guPerspective(&this->projection, &this->normal, 60.0f, 1.33333337307f, 10.0f,
                 12800.0f, 1.0f);
+#endif
   guLookAt(&this->lookAt, 0.0f, 0.0f, 400.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
            0.0f);
 }

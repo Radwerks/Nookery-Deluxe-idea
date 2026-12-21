@@ -1616,6 +1616,20 @@ extern s8 mPlib_Get_ItemNoToItemKind(mActor_name_t itemNo) {
             return mPlayer_ITEM_KIND_CLOUD_FAN;
         case ITM_MAPLE_FAN:
             return mPlayer_ITEM_KIND_MAPLE_FAN;
+
+#if VERSION >= VER_DELUXE
+        case ITM_WATERING_CAN:
+            return mPlayer_ITEM_KIND_WATERING_CAN;
+        case ITM_GOLDEN_WATERING_CAN:
+            return mPlayer_ITEM_KIND_GOLD_WATERING_CAN;
+        case ITM_CRACKER:
+            return mPlayer_ITEM_KIND_CRACKER;
+        case ITM_GOLDEN_SLINGSHOT:
+            return mPlayer_ITEM_KIND_GOLD_SLINGSHOT;
+        case ITM_PAPER_AIRPLANE:
+            return mPlayer_ITEM_KIND_PAPER_AIRPLANE;
+#endif
+
         case ITM_FAN_FAN:
             return mPlayer_ITEM_KIND_FAN_FAN;
         case ITM_FLOWER_FAN:
@@ -1668,6 +1682,22 @@ extern void mPlib_request_main_demo_get_golden_item_from_submenu(void) {
     change_data_from_submenu_p->requested_main_index = mPlayer_INDEX_DEMO_GET_GOLDEN_ITEM;
     change_data_from_submenu_p->requested_index_pending = TRUE;
 }
+
+#if VERSION >= VER_DELUXE
+extern void mPlib_request_main_twitch_catch(mActor_name_t item, int catch_type, const char* username) {
+    mPlayer_change_data_from_submenu_c* change_data_from_submenu_p = mPlib_Get_change_data_from_submenu_p();
+    int i;
+
+    change_data_from_submenu_p->requested_main_index = mPlayer_INDEX_TWITCH_CATCH;
+    change_data_from_submenu_p->requested_index_pending = TRUE;
+    change_data_from_submenu_p->request_main_data.twitch_catch.item = item;
+    change_data_from_submenu_p->request_main_data.twitch_catch.catch_type = catch_type;
+    for (i = 0; i < 16 && username[i] != '\0'; i++) {
+        change_data_from_submenu_p->request_main_data.twitch_catch.username[i] = (u8)username[i];
+    }
+    change_data_from_submenu_p->request_main_data.twitch_catch.username[i] = 0;
+}
+#endif
 
 extern void mPlib_request_main_mail_land_from_submenu(void) {
     mPlayer_change_data_from_submenu_c* change_data_from_submenu_p = mPlib_Get_change_data_from_submenu_p();
@@ -3342,8 +3372,8 @@ extern int mPlib_Check_scoop_after(GAME* game, xyz_t* pos_p, mActor_name_t* item
 
 extern int mPlib_Check_scene_able_change_camera_pos(void) {
     if (mFI_CheckFieldData()) {
-#if PC_ENHANCEMENTS
-        /* C-stick camera now works in every scene */
+#if defined(PC_ENHANCEMENTS) || VERSION >= VER_DELUXE
+        /* C-stick camera works in every scene (PC enhancement, also a Deluxe feature) */
         return TRUE;
 #else
         int field_type = mFI_GET_TYPE(mFI_GetFieldId());
@@ -3792,6 +3822,12 @@ extern int mPlib_Check_golden_item_get_demo_end(int gold_item_type) {
         (1 << mPlayer_GOLDEN_ITEM_TYPE_NET),
         (1 << mPlayer_GOLDEN_ITEM_TYPE_ROD),
         (1 << mPlayer_GOLDEN_ITEM_TYPE_SHOVEL),
+
+#if VERSION >= VER_DELUXE
+        (1 << mPlayer_GOLDEN_ITEM_TYPE_WATERING_CAN),
+        (1 << mPlayer_GOLDEN_ITEM_TYPE_SLINGSHOT),
+#endif
+
     };
 
     return data[gold_item_type] & Now_Private->golden_items_collected;
@@ -3802,3 +3838,74 @@ extern void mPlib_Set_change_color_request(void) {
 
     player->change_color_request = TRUE;
 }
+
+#if VERSION >= VER_GAFU01_00
+
+extern int mPlib_Check_reflect(GAME_PLAY* play, xyz_t* pos) {
+    int main_idx = mPlib_get_player_actor_main_index((GAME*)play);
+    PLAYER_ACTOR* player;
+    cKF_FrameControl_c* fc_p;
+    f32 cur_frame;
+    f32 frame_speed;
+    f32 end_frame;
+    f32 target_frame;
+    f32 last_frame;
+    int frame_passed;
+
+    if (main_idx == mPlayer_INDEX_SWING_AXE || main_idx == mPlayer_INDEX_REFLECT_SCOOP) {
+        player = GET_PLAYER_ACTOR_GAME(play);
+        fc_p = &player->keyframe0.frame_control;
+        cur_frame = fc_p->current_frame;
+        frame_speed = fc_p->speed;
+        end_frame = fc_p->end_frame;
+        target_frame = (main_idx == mPlayer_INDEX_SWING_AXE) ? 15.0f : 13.0f;
+
+        last_frame = cur_frame - frame_speed;
+        frame_passed = FALSE;
+        if (frame_speed > 0.0f) {
+            if (last_frame < 1.0f) {
+                if (((end_frame + last_frame) - 1.0f < target_frame && target_frame <= end_frame) ||
+                    (1.0f <= target_frame && target_frame <= cur_frame)) {
+                    frame_passed = TRUE;
+                }
+            } else {
+                if (last_frame < target_frame && target_frame <= cur_frame) {
+                    frame_passed = TRUE;
+                }
+            }
+        } else if (frame_speed < 0.0f) {
+            if (last_frame > end_frame) {
+                if (((end_frame - last_frame) + 1.0f < target_frame && target_frame <= cur_frame) ||
+                    (1.0f <= target_frame && target_frame <= cur_frame)) {
+                    frame_passed = TRUE;
+                }
+            } else {
+                if (cur_frame <= target_frame && target_frame < last_frame) {
+                    frame_passed = TRUE;
+                }
+            }
+        } else {
+            if (cur_frame == target_frame) {
+                frame_passed = TRUE;
+            }
+        }
+
+        if (frame_passed) {
+            if (pos != NULL) {
+                pos->x = player->axe_pos.x;
+                pos->y = player->axe_pos.y;
+                pos->z = player->axe_pos.z;
+            }
+            return TRUE;
+        }
+    }
+
+    if (pos != NULL) {
+        pos->x = 0.0f;
+        pos->y = 0.0f;
+        pos->z = 0.0f;
+    }
+    return FALSE;
+}
+
+#endif

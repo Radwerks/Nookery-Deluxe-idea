@@ -966,3 +966,212 @@ extern int mMsg_CopyMail(mMsg_Window_c* msg_p, int str_no, u8* data, int start_i
         return new_len;
     }
 }
+
+#if VERSION >= VER_DELUXE
+
+extern int mMsg_GetIslandName(u8* dst, int max_len) {
+    u8 buf[mMsg_FREE_STRING_LEN];
+    int len;
+
+    mString_Load_StringFromRom(buf, max_len, 0x20);
+    len = mMsg_Get_Length_String(buf, max_len);
+    mMsg_CopyString(dst, buf, len);
+    return len;
+}
+
+static int mMsg_GetPlClothTypeName(u8* dst) {
+    u8 buf[mMsg_FREE_STRING_LEN];
+    int len;
+
+    mNT_get_cloth_type(0, 0, 0);
+    mMsg_GetIslandName(buf, mMsg_FREE_STRING_LEN);
+    len = mMsg_Get_Length_String(buf, mMsg_FREE_STRING_LEN);
+    mMsg_CopyString(dst, buf, len);
+    return len;
+}
+
+extern int mMsg_GetIslandFullName(u8* data, int start_idx, int len, u32 capitalize) {
+    int command_len;
+    u8* island_name;
+    int island_name_len;
+    int new_len;
+    u8* dst;
+
+    command_len = mFont_CodeSize_idx_get(data, start_idx);
+    island_name = Save_Get(island).name;
+    island_name_len = mMsg_Get_Length_String(island_name, mISL_ISLAND_NAME_LEN);
+
+    new_len = mMsg_MoveDataCut(data, start_idx + island_name_len, start_idx + command_len, len, FALSE);
+    dst = &data[start_idx];
+    mMsg_CopyString(dst, island_name, island_name_len);
+
+    {
+        u8 suffix[mMsg_FREE_STRING_LEN];
+        int suffix_len;
+
+        mString_Load_StringFromRom(suffix, mMsg_FREE_STRING_LEN, 0x20);
+        suffix_len = mMsg_Get_Length_String(suffix, mMsg_FREE_STRING_LEN);
+        new_len = mMsg_MoveDataCut(data, start_idx + island_name_len + suffix_len,
+                                   start_idx + island_name_len, new_len, FALSE);
+        mMsg_CopyString(&data[start_idx + island_name_len], suffix, suffix_len);
+    }
+
+    if (capitalize) {
+        data[start_idx] = mFont_small_to_capital(data[start_idx]);
+    }
+
+    return new_len;
+}
+
+extern int mMsg_CopyPlClothType(u8* data, int start_idx, int len, u32 capitalize) {
+    int command_len;
+    u8 cloth_str[mMsg_FREE_STRING_LEN];
+    int cloth_len;
+    int new_len;
+    u8* dst;
+
+    command_len = mFont_CodeSize_idx_get(data, start_idx);
+    cloth_len = mMsg_GetPlClothTypeName(cloth_str);
+
+    new_len = mMsg_MoveDataCut(data, start_idx + cloth_len, start_idx + command_len, len, FALSE);
+    dst = &data[start_idx];
+    mMsg_CopyString(dst, cloth_str, cloth_len);
+
+    if (capitalize) {
+        data[start_idx] = mFont_small_to_capital(data[start_idx]);
+    }
+
+    return new_len;
+}
+
+extern void mMsg_Refresh_client_actor_Name_len(mMsg_Window_c* msg_p) {
+    ACTOR* actor_p;
+    u8 name[ANIMAL_NAME_LEN];
+    f32 width;
+    f32 ofs_x;
+    int len;
+
+    actor_p = msg_p->client_actor_p;
+    if (actor_p != NULL) {
+        mNpc_GetNpcWorldName(name, actor_p);
+        len = mMsg_Get_Length_String(name, ANIMAL_NAME_LEN);
+        width = mFont_GetStringWidth(name, len, TRUE);
+        ofs_x = ((9.0f * (f32)ANIMAL_NAME_LEN) - width) * 0.5f;
+
+        msg_p->nameplate_x = 61.0f + ofs_x;
+        msg_p->nameplate_y = 64.0f;
+        msg_p->client_name_len = len;
+    }
+}
+
+static int mMsg_Main_KeyCnt_a(mMsg_Window_c* msg_p, GAME* game) {
+    if (chkTrigger(BUTTON_A)) {
+        msg_p->key_cnt_a++;
+        if (msg_p->key_cnt_a > 9999) {
+            msg_p->key_cnt_a = 9999;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static int mMsg_Main_KeyCnt_b(mMsg_Window_c* msg_p, GAME* game) {
+    if (chkTrigger(BUTTON_B)) {
+        msg_p->key_cnt_b++;
+        if (msg_p->key_cnt_b > 9999) {
+            msg_p->key_cnt_b = 9999;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static int mMsg_Main_KeyCnt_x(mMsg_Window_c* msg_p, GAME* game) {
+    if (chkTrigger(BUTTON_X)) {
+        msg_p->key_cnt_x++;
+        if (msg_p->key_cnt_x > 9999) {
+            msg_p->key_cnt_x = 9999;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static int mMsg_Main_KeyCnt_y(mMsg_Window_c* msg_p, GAME* game) {
+    if (chkTrigger(BUTTON_Y)) {
+        msg_p->key_cnt_y++;
+        if (msg_p->key_cnt_y > 9999) {
+            msg_p->key_cnt_y = 9999;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static int mMsg_Main_KeyCnt_other(mMsg_Window_c* msg_p, GAME* game) {
+    int count = 0;
+
+    if (chkTrigger(BUTTON_DUP) || chkTrigger(BUTTON_DDOWN) ||
+        chkTrigger(BUTTON_DLEFT) || chkTrigger(BUTTON_DRIGHT)) {
+        count = 1;
+    }
+
+    if (chkTrigger(BUTTON_CUP) || chkTrigger(BUTTON_CDOWN) ||
+        chkTrigger(BUTTON_CLEFT) || chkTrigger(BUTTON_CRIGHT)) {
+        count++;
+    }
+
+    if (chkTrigger(BUTTON_L)) {
+        count++;
+    }
+
+    if (chkTrigger(BUTTON_R)) {
+        count++;
+    }
+
+    if (chkTrigger(BUTTON_Z)) {
+        count++;
+    }
+
+    if (chkTrigger(BUTTON_START)) {
+        count++;
+    }
+
+    return count;
+}
+
+static int mMsg_Main_KeyCnt_stick(void) {
+    int stick_x;
+    int stick_y;
+
+    stick_x = getJoystick_X();
+    stick_y = getJoystick_Y();
+
+    if (stick_x > -25 && stick_x < 25 && stick_y > -25 && stick_y < 25) {
+        return 0;
+    } else if (stick_x >= 0 && stick_y >= 0) {
+        return 1;
+    } else if (stick_x < 0 && stick_y >= 0) {
+        return 2;
+    } else if (stick_x < 0 && stick_y < 0) {
+        return 3;
+    } else {
+        return 4;
+    }
+}
+
+static void mMsg_Main_KeyCnt(mMsg_Window_c* msg_p, GAME* game) {
+    int other_count;
+
+    mMsg_Main_KeyCnt_a(msg_p, game);
+    mMsg_Main_KeyCnt_b(msg_p, game);
+    mMsg_Main_KeyCnt_x(msg_p, game);
+    mMsg_Main_KeyCnt_y(msg_p, game);
+    other_count = mMsg_Main_KeyCnt_other(msg_p, game);
+    msg_p->key_cnt_other += other_count;
+    if (msg_p->key_cnt_other > 9999) {
+        msg_p->key_cnt_other = 9999;
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

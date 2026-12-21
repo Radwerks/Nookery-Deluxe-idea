@@ -159,6 +159,9 @@ enum events {
     mEv_SPNPC_ARTIST,
     mEv_SPNPC_ARABIAN,
     mEv_SPNPC_GYPSY,
+#if VERSION >= VER_DELUXE
+    mEv_SPNPC_DOKUTU,
+#endif
     mEv_SPNPC_END,
 
     mEv_SAVED_RENEWSHOP = (int)mEv_SET(mEv_SAVED_EVENT, 0), /* renew shop */
@@ -661,6 +664,9 @@ extern void mEv_UnSetFirstJob();
 extern void mEv_SetFirstIntro();
 extern int mEv_CheckFirstIntro();
 extern void mEv_UnSetFirstIntro();
+#if VERSION >= VER_DELUXE
+extern void mEv_SkipFirstJobIntro();
+#endif
 extern void mEv_SetGateway();
 extern int mEv_CheckGateway();
 extern void mEv_UnSetGateway();
@@ -733,6 +739,8 @@ extern int mMC_check_birth();
 extern int mMC_check_birth_day();
 extern void mMC_check_delete();
 extern void mMC_set_time();
+extern void reset_special_event_occur_chance(void);
+extern int mEv_check_run_calendar_event(void);
 
 #define mEv_IsEventActive(event) mEv_check_status(event, mEv_STATUS_ACTIVE)
 

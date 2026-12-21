@@ -34,11 +34,33 @@ static void Player_actor_setup_main_Pull_net(ACTOR* actor, GAME* game) {
 
         if (idx == aINS_INSECT_TYPE_SPIRIT) {
             main_pull->already_collected = FALSE;
+#if VERSION >= VER_DELUXE
+            main_pull->first_catch = FALSE;
+#endif
         } else {
+#if VERSION >= VER_DELUXE
+            /* Deluxe: check if this species was never caught before (can still be donated to museum) */
+            {
+                mActor_name_t insect_item;
+                s8 type = player->item_net_catch_type;
+
+                if (type == 0) {
+                    insect_item = ((aINS_INSECT_ACTOR*)player->item_net_catch_label)->item;
+                } else if (idx == aINS_INSECT_TYPE_BEE) {
+                    insect_item = ITM_INSECT08;
+                } else {
+                    insect_item = ITM_INSECT38;
+                }
+                main_pull->first_catch = (mMmd_GetDisplayInfo(insect_item) == mMmd_DISPLAY_CAN_DONATE) ? TRUE : FALSE;
+            }
+#endif
             main_pull->already_collected = mSM_CHECK_LAST_INSECT_GET(idx);
         }
     } else {
         main_pull->already_collected = FALSE;
+#if VERSION >= VER_DELUXE
+        main_pull->first_catch = FALSE;
+#endif
     }
     Player_actor_setup_main_Base(actor, game);
 }
@@ -193,7 +215,11 @@ static void Player_actor_request_proc_index_fromPull_net(ACTOR* actor, GAME* gam
     mPlayer_main_pull_net_c* main_pull = &player->main_data.pull_net;
 
     if (end_flag != FALSE && pull != FALSE) {
-        Player_actor_request_main_notice_net(game, main_pull->already_collected, mPlayer_REQUEST_PRIORITY_27);
+        Player_actor_request_main_notice_net(game, main_pull->already_collected,
+#if VERSION >= VER_DELUXE
+                                             main_pull->first_catch,
+#endif
+                                             mPlayer_REQUEST_PRIORITY_27);
     }
 }
 

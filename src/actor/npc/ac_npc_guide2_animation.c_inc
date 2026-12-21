@@ -35,6 +35,13 @@ static void aNG2_set_animation(NPC_GUIDE2_ACTOR* guide2, int action) {
         { aNPC_ANIM_SITDOWN_D1, TRUE },
         { aNPC_ANIM_SITDOWN_WAIT_D1, TRUE },
         { aNPC_ANIM_SITDOWN_WAIT_D1, FALSE },
+
+#if VERSION >= VER_DELUXE
+        { aNPC_ANIM_SITDOWN_WAIT_D1, TRUE },   /* SKINTONE_SELECT_AFTER */
+        { aNPC_ANIM_SITDOWN_WAIT_D1, TRUE },   /* SKINTONE_MENU_OPEN_WAIT */
+        { aNPC_ANIM_SITDOWN_WAIT_D1, TRUE },   /* SKINTONE_MENU_CLOSE_WAIT */
+        { aNPC_ANIM_SITDOWN_WAIT_D1, TRUE },   /* INTRO_SKIP_CHECK */
+#endif
     };
     // clang-format on
 

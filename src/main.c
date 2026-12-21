@@ -28,6 +28,10 @@ u8 SegmentBaseAddress[0x40];
 int ScreenWidth = SCREEN_WIDTH;
 int ScreenHeight = SCREEN_HEIGHT;
 
+#if VERSION >= VER_DELUXE
+u8 widescreen_enabled = 1; /* Deluxe: widescreen on by default */
+#endif
+
 extern void mainproc(void* val) {
 
     irqmgr_client_t irqClient;

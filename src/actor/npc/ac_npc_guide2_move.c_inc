@@ -416,7 +416,12 @@ static void aNG2_pname_menu_close_wait(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play
 
 static void aNG2_msg_win_open_wait(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
     static int msg_no[] = { 0x2ACA, 0x2AE2 };
+#if VERSION >= VER_DELUXE
+    /* In Deluxe, go to skintone selection before sex select */
+    static int next_act_idx[] = { aNG2_ACTION_SKINTONE_MENU_OPEN_WAIT, 9 };
+#else
     static int next_act_idx[] = { 10, 9 };
+#endif
     mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
 
     if (mMsg_Check_not_series_main_wait(msg_p) == TRUE) {
@@ -429,9 +434,17 @@ static void aNG2_msg_win_open_wait(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
             idx = 1;
         }
 
-        mMsg_Set_continue_msg_num(msg_p, msg_no[idx]);
-        mMsg_Set_ForceNext(msg_p);
-        aNG2_setupAction(guide2, play, next_act_idx[idx]);
+#if VERSION >= VER_DELUXE
+        if (next_act_idx[idx] == aNG2_ACTION_SKINTONE_MENU_OPEN_WAIT) {
+            /* Before skin tone: skip message flash, go directly to picker */
+            aNG2_setupAction(guide2, play, next_act_idx[idx]);
+        } else
+#endif
+        {
+            mMsg_Set_continue_msg_num(msg_p, msg_no[idx]);
+            mMsg_Set_ForceNext(msg_p);
+            aNG2_setupAction(guide2, play, next_act_idx[idx]);
+        }
     }
 }
 
@@ -741,6 +754,51 @@ static void aNG2_last_talk_end_wait_init(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* pl
     guide2->npc_class.right_hand.item_actor_p = NULL;
 }
 
+#if VERSION >= VER_DELUXE
+
+static void aNG2_select_after_init(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
+    mMsg_REQUEST_MAIN_APPEAR_WAIT_TYPE1();
+}
+
+static void aNG2_skintone_select_after(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
+    static int sex_select_msg = 0x2ACA;
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (mMsg_Check_not_series_main_wait(msg_p) == TRUE) {
+        mMsg_Unset_LockContinue(msg_p);
+        mMsg_Set_continue_msg_num(msg_p, sex_select_msg);
+        mMsg_Set_ForceNext(msg_p);
+        aNG2_setupAction(guide2, play, aNG2_ACTION_SEX_SELECT_WAIT);
+    }
+}
+
+static void aNG2_skintone_menu_open_wait_init(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    mMsg_Set_LockContinue(msg_p);
+    mMsg_request_main_disappear_wait_type1(msg_p);
+}
+
+static void aNG2_skintone_menu_open_wait(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
+    if (mMsg_CHECK_MAIN_WAIT() == TRUE) {
+        aNG2_setupAction(guide2, play, guide2->action + 1);
+    }
+}
+
+static void aNG2_skintone_menu_close_wait_init(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
+    Submenu* submenu = &play->submenu;
+
+    mSM_open_submenu(submenu, mSM_OVL_SKINTONE, 0, 0);
+}
+
+static void aNG2_skintone_menu_close_wait(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
+    if (play->submenu.open_flag == FALSE) {
+        aNG2_setupAction(guide2, play, aNG2_ACTION_SKINTONE_SELECT_AFTER);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static void aNG2_scene_change_wait_init(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play) {
     /* Init next scene transition */
     goto_next_scene(play, 0, 1);
@@ -790,6 +848,12 @@ static void aNG2_init_proc(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play, int action
         &aNG2_sitdown2_init,
         &aNG2_last_talk_end_wait_init,
         &aNG2_scene_change_wait_init,
+
+#if VERSION >= VER_DELUXE
+        &aNG2_select_after_init,                /* SKINTONE_SELECT_AFTER */
+        &aNG2_skintone_menu_open_wait_init,     /* SKINTONE_MENU_OPEN_WAIT */
+        &aNG2_skintone_menu_close_wait_init,    /* SKINTONE_MENU_CLOSE_WAIT */
+#endif
     };
 
     (*init_proc[action])(guide2, play);
@@ -826,6 +890,12 @@ static void aNG2_setupAction(NPC_GUIDE2_ACTOR* guide2, GAME_PLAY* play, int acti
         &aNG2_sitdown2,
         &aNG2_last_talk_end_wait,
         (aNG2_PROC)&none_proc1,
+
+#if VERSION >= VER_DELUXE
+        &aNG2_skintone_select_after,            /* SKINTONE_SELECT_AFTER */
+        &aNG2_skintone_menu_open_wait,          /* SKINTONE_MENU_OPEN_WAIT */
+        &aNG2_skintone_menu_close_wait,         /* SKINTONE_MENU_CLOSE_WAIT */
+#endif
     };
 
     guide2->action = action;

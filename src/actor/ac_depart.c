@@ -124,3 +124,12 @@ static void aDPT_actor_dt(ACTOR* actorx, GAME* game) {
 
 #include "../src/actor/ac_depart_move.c_inc"
 #include "../src/actor/ac_depart_draw.c_inc"
+
+#if VERSION >= VER_DELUXE
+extern void aDPT_request_close_door(DEPART_ACTOR* depart) {
+    if (depart->struct_class.action == aDPT_ACTION_OPEN_WAIT ||
+        depart->struct_class.action == aDPT_ACTION_OPEN_DOOR) {
+        aDPT_setup_action(depart, aDPT_ACTION_CLOSE_DOOR);
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

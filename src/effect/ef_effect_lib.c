@@ -271,3 +271,195 @@ static int mEL_CheckLookAtBlock(xyz_t pos) {
 
     return FALSE;
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Check if an effect should be killed based on its state and timer.
+ *
+ * @param effect Pointer to the effect.
+ * @return TRUE if the effect should die, FALSE otherwise.
+ */
+static int eEC_ShouldEffectDie(eEC_Effect_c* effect) {
+    if (effect->state == eEC_STATE_FINISHED && effect->timer <= 0) {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+/**
+ * @brief Linearly interpolate between two float values for effects.
+ *
+ * @param from Start value.
+ * @param to End value.
+ * @param t Interpolation factor (0.0 = from, 1.0 = to).
+ * @return Interpolated float value.
+ */
+static f32 eEL_linear_interpolate_f(f32 from, f32 to, f32 t) {
+    return from + (to - from) * t;
+}
+
+/**
+ * @brief Linearly interpolate between two integer values for effects.
+ *
+ * @param from Start value.
+ * @param to End value.
+ * @param t Interpolation factor (0.0 = from, 1.0 = to).
+ * @return Interpolated integer value.
+ */
+static int eEL_linear_interpolate_int(int from, int to, f32 t) {
+    return from + (int)((f32)(to - from) * t);
+}
+
+/**
+ * @brief Set continuous environment effect lifetime.
+ *
+ * Extends the lifetime of a continuous effect by resetting
+ * the timer to the given value.
+ *
+ * @param effect Pointer to the effect.
+ * @param lifetime New lifetime timer value.
+ */
+static void eEL_SetContinuousEnvLifetime(eEC_Effect_c* effect, s16 lifetime) {
+    if (effect->state == eEC_STATE_CONTINUOUS) {
+        effect->timer = lifetime;
+    }
+}
+
+/**
+ * @brief Calculate float adjustment between start and end values.
+ *
+ * Similar to eEL_CalcAdjust but returns a float and uses float
+ * parameters for start/end frames.
+ *
+ * @param now Current frame.
+ * @param start Start frame.
+ * @param end End frame.
+ * @param start_val Start value.
+ * @param end_val End value.
+ * @return Adjusted float value.
+ */
+static f32 eEL_CalcAdjust_Float(f32 now, f32 start, f32 end, f32 start_val, f32 end_val) {
+    if (start == end) {
+        return start_val;
+    }
+
+    if (now <= start) {
+        return start_val;
+    }
+
+    if (now >= end) {
+        return end_val;
+    }
+
+    return start_val + (now - start) * ((end_val - start_val) / (end - start));
+}
+
+/**
+ * @brief Calculate integer adjustment between start and end values.
+ *
+ * @param now Current frame.
+ * @param start Start frame.
+ * @param end End frame.
+ * @param start_val Start value.
+ * @param end_val End value.
+ * @return Adjusted integer value.
+ */
+static int eEL_CalcAdjust_Int(s16 now, s16 start, s16 end, int start_val, int end_val) {
+    if (start == end) {
+        return start_val;
+    }
+
+    if (now <= start) {
+        return start_val;
+    }
+
+    if (now >= end) {
+        return end_val;
+    }
+
+    return start_val + (int)((f32)(now - start) * ((f32)(end_val - start_val) / (f32)(end - start)));
+}
+
+/**
+ * @brief Combine morph targets for integer color/attribute values.
+ *
+ * Evaluates each morph channel and writes the interpolated u8 result
+ * into the result array. Supports an arbitrary number of channels.
+ *
+ * @param result Output array of u8 values.
+ * @param morph_data Array of morph data descriptors.
+ * @param now_timer Current animation timer.
+ * @param count Number of morph channels to process.
+ */
+static void eEL_MorphCombine(u8* const result, eEC_morph_data_c* const morph_data, s16 now_timer, int count) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (morph_data[i].morph_flag) {
+            result[i] = (u8)(int)eEL_CalcAdjust_Float(
+                (f32)now_timer,
+                (f32)(morph_data[i].start_frame << 1),
+                (f32)(morph_data[i].end_frame << 1),
+                morph_data[i].start_val,
+                morph_data[i].end_val);
+        } else {
+            result[i] = (u8)(int)morph_data[i].start_val;
+        }
+    }
+}
+
+/**
+ * @brief Combine morph targets for float values.
+ *
+ * Same as eEL_MorphCombine but outputs float values instead of u8.
+ *
+ * @param result Output array of float values.
+ * @param morph_data Array of morph data descriptors.
+ * @param now_timer Current animation timer.
+ * @param count Number of morph channels to process.
+ */
+static void eEL_MorphCombineFloat(f32* const result, eEC_morph_data_c* const morph_data, s16 now_timer, int count) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (morph_data[i].morph_flag) {
+            result[i] = eEL_CalcAdjust_Float(
+                (f32)now_timer,
+                (f32)(morph_data[i].start_frame << 1),
+                (f32)(morph_data[i].end_frame << 1),
+                morph_data[i].start_val,
+                morph_data[i].end_val);
+        } else {
+            result[i] = morph_data[i].start_val;
+        }
+    }
+}
+
+/**
+ * @brief Check if an effect position is within the camera's look-at block.
+ *
+ * Extended version of mEL_CheckLookAtBlock that also checks adjacent blocks.
+ *
+ * @param pos Effect world position.
+ * @param range Number of adjacent blocks to include (0 = exact match only).
+ * @return TRUE if within range of the look-at block.
+ */
+static int eEL_CheckLookAtBlock(xyz_t pos, int range) {
+    xyz_t* lookat = Camera2_getCenterPos_p();
+    int effect_bx;
+    int effect_bz;
+    int lookat_bx;
+    int lookat_bz;
+
+    if (mFI_Wpos2BlockNum(&effect_bx, &effect_bz, pos) && mFI_Wpos2BlockNum(&lookat_bx, &lookat_bz, *lookat)) {
+        if (ABS(effect_bx - lookat_bx) <= range && ABS(effect_bz - lookat_bz) <= range) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+#endif /* VERSION >= VER_DELUXE */

@@ -95,6 +95,11 @@ static void eWalk_Asimoto_init(xyz_t pos, int prio, s16 angle, GAME* game, u16 i
             eWalkAsimoto_FineDay,
             // @BUG - the step effect process func for 'leaves' weather is omitted
             // this bug causes ef_warau::eWU_init to be called, spawning the laughing effect instead
+
+            #if VERSION >= VER_DELUXE
+            eWalkAsimoto_FineDay,
+            #endif
+
             #ifdef BUGFIXES
             eWalkAsimoto_FineDay,
             #endif

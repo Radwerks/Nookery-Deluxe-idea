@@ -15,6 +15,11 @@ extern "C" {
 #define mMsm_MAX_MAIL 3
 #define mMsm_DEPOSIT_FOSSIL_MAX 5
 
+#if VERSION >= VER_DELUXE
+#define mMsm_FOSSIL_PURCHASE_THRESHOLD 15
+#define mMsm_PURCHASE_INFO_MAIL_NO 0xC1
+#endif
+
 enum {
   mMsm_FOSSIL_TYPE_SINGLE,
   mMsm_FOSSIL_TYPE_MULTI,
@@ -60,6 +65,10 @@ extern u8 mMsm_GetDepositBlockNum(u8 record);
 extern void mMsm_DepositFossil(u8 deposit_record, int fossil_count, u16* cancel_ut, int send_order_info);
 extern void mMsm_SetCompMail();
 extern void mMsm_SendCompMail();
+
+#if VERSION >= VER_DELUXE
+extern void mMsm_CheckSendPurchaseInfoMail();
+#endif
 
 #ifdef __cplusplus
 }

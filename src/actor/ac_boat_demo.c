@@ -88,6 +88,27 @@ static void aBTD_actor_dt(ACTOR* actorx, GAME* game) {
 
 #include "../src/actor/ac_boat_demo_move.c_inc"
 
+#if VERSION >= VER_DELUXE
+extern void aBTD_setup_saucer(BOAT_DEMO_ACTOR* boat_demo, GAME_PLAY* play) {
+    BOAT_ACTOR* boat_actor = boat_demo->boat_actor;
+    xyz_t saucer_pos;
+
+    if (boat_actor != NULL) {
+        saucer_pos.x = boat_actor->actor_class.world.position.x;
+        saucer_pos.y = boat_actor->actor_class.world.position.y + 200.0f;
+        saucer_pos.z = boat_actor->actor_class.world.position.z;
+    } else {
+        saucer_pos.x = 3420.0f;
+        saucer_pos.y = 200.0f;
+        saucer_pos.z = 4260.0f;
+    }
+
+    Actor_info_make_actor(&play->actor_info, (GAME*)play, mAc_PROFILE_SAUCER,
+                          saucer_pos.x, saucer_pos.y, saucer_pos.z,
+                          0, 0, 0, -1, -1, -1, EMPTY_NO, 0, -1, -1);
+}
+#endif /* VERSION >= VER_DELUXE */
+
 #pragma pop
 
 #ifdef TARGET_PC

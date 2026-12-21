@@ -319,3 +319,128 @@ extern void mLE_ledit_ovl_construct(Submenu* submenu) {
 extern void mLE_ledit_ovl_destruct(Submenu* submenu) {
     submenu->overlay->le_exists = FALSE;
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Convert preceding character (56B).
+ *
+ * Scans backwards from a position in a string buffer and converts
+ * occurrences of a given character to a replacement character.
+ *
+ * @param str String buffer
+ * @param pos Current position in the buffer
+ * @param from_char Character to find
+ * @param to_char Character to replace with
+ */
+static void mLE_convert_preceeding_char(u8* str, int pos, u8 from_char, u8 to_char) {
+    int i;
+
+    for (i = pos - 1; i >= 0; i--) {
+        if (str[i] == from_char) {
+            str[i] = to_char;
+        } else {
+            break;
+        }
+    }
+}
+
+/**
+ * @brief Count preceding characters (52B).
+ *
+ * Counts consecutive occurrences of a given character
+ * immediately before the specified position.
+ *
+ * @param str String buffer
+ * @param pos Current position
+ * @param ch Character to count
+ * @return Number of consecutive preceding occurrences
+ */
+static int mLE_count_preceeding_char(u8* str, int pos, u8 ch) {
+    int count = 0;
+    int i;
+
+    for (i = pos - 1; i >= 0; i--) {
+        if (str[i] == ch) {
+            count++;
+        } else {
+            break;
+        }
+    }
+
+    return count;
+}
+
+/**
+ * @brief Transform K.K. Slider music disc name (240B).
+ *
+ * Converts a user-entered string into a valid K.K. Slider (Totakeke)
+ * music disc name by performing case normalization, stripping trailing
+ * spaces, and matching against the known minidisk name table.
+ *
+ * @param str Input/output string buffer containing the entered name
+ */
+static void mLE_transform_totakeke_md_name(u8* str) {
+    u8* md_names = (u8*)mLE_md_name;
+    int i;
+    int len;
+
+    /* Trim trailing spaces */
+    len = mIN_ITEM_NAME_LEN;
+    for (i = mIN_ITEM_NAME_LEN - 1; i >= 0; i--) {
+        if (str[i] != CHAR_SPACE) {
+            break;
+        }
+        len = i;
+    }
+
+    /* Early out if empty string */
+    if (len == 0) {
+        return;
+    }
+
+    /* Convert first character to uppercase if lowercase */
+    if (str[0] >= CHAR_a && str[0] <= CHAR_z) {
+        str[0] = str[0] - CHAR_a + CHAR_A;
+    }
+
+    /* Search for a match in the minidisk name table */
+    for (i = 0; i < MINIDISK_NUM; i++) {
+        if (mem_cmp(str, md_names + (i * mIN_ITEM_NAME_LEN), mIN_ITEM_NAME_LEN)) {
+            return;
+        }
+    }
+
+    /* No exact match found - try case-insensitive match */
+    for (i = 0; i < MINIDISK_NUM; i++) {
+        u8* name = md_names + (i * mIN_ITEM_NAME_LEN);
+        int j;
+        int match = TRUE;
+
+        for (j = 0; j < mIN_ITEM_NAME_LEN; j++) {
+            u8 a = str[j];
+            u8 b = name[j];
+
+            /* Normalize both to uppercase for comparison */
+            if (a >= CHAR_a && a <= CHAR_z) {
+                a = a - CHAR_a + CHAR_A;
+            }
+            if (b >= CHAR_a && b <= CHAR_z) {
+                b = b - CHAR_a + CHAR_A;
+            }
+
+            if (a != b) {
+                match = FALSE;
+                break;
+            }
+        }
+
+        if (match) {
+            /* Copy the canonical name */
+            mem_copy(str, name, mIN_ITEM_NAME_LEN);
+            return;
+        }
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

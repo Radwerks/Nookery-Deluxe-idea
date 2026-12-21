@@ -749,6 +749,67 @@ static void mISL_toHole(mActor_name_t* fg, u16* deposit, int bx, int bz) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+/* Deluxe: convert new fruit ID to old fruit format (136B).
+ * Maps Deluxe-added fruit item IDs back to the original GC fruit IDs
+ * so island data can be sent to a GBA that only knows old fruit types. */
+extern void mISL_gc_convert_newfruit2oldfruit(u16* item) {
+    if (item == NULL) {
+        return;
+    }
+
+    /* Map new fruit IDs back to the closest old equivalents */
+    switch (*item) {
+        case 0x2203: /* new apple variant */
+            *item = 0x2200; /* original apple */
+            break;
+        case 0x2207: /* new orange variant */
+            *item = 0x2204; /* original orange */
+            break;
+        case 0x220B: /* new peach variant */
+            *item = 0x2208; /* original peach */
+            break;
+        case 0x220F: /* new pear variant */
+            *item = 0x220C; /* original pear */
+            break;
+        case 0x2213: /* new cherry variant */
+            *item = 0x2210; /* original cherry */
+            break;
+        default:
+            break;
+    }
+}
+
+/* Deluxe: convert AGB fruit to new fruit format (60B).
+ * Maps old GBA fruit item IDs to the new Deluxe fruit IDs
+ * when receiving island data from the GBA. */
+extern void mISL_agb_conv_fruit2newfruit(u16* item) {
+    if (item == NULL) {
+        return;
+    }
+
+    switch (*item) {
+        case 0x2200:
+            *item = 0x2203;
+            break;
+        case 0x2204:
+            *item = 0x2207;
+            break;
+        case 0x2208:
+            *item = 0x220B;
+            break;
+        case 0x220C:
+            *item = 0x220F;
+            break;
+        case 0x2210:
+            *item = 0x2213;
+            break;
+        default:
+            break;
+    }
+}
+#endif /* VER_DELUXE */
+
 extern void mISL_agb_to_gc(Island_c* gc, Island_agb_c* agb) {
     int island_x_blocks[mISL_FG_BLOCK_X_NUM];
     int i;

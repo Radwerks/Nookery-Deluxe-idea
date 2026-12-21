@@ -145,6 +145,56 @@ static void aBT_actor_dt(ACTOR* actorx, GAME* game) {
 
 #include "../src/actor/ac_boat_move.c_inc"
 
+#if VERSION >= VER_DELUXE
+extern void aBT_ctrl_steering(BOAT_ACTOR* boat_actor, int target_angle, f32 speed) {
+    s16 anglY = boat_actor->actor_class.shape_info.rotation.y;
+    s16 diff = (s16)(target_angle - anglY);
+    s16 abs_diff = ABS(diff);
+    f32 rudder;
+    f32 step;
+
+    if (abs_diff < 0x100) {
+        boat_actor->actor_class.world.angle.y = (s16)target_angle;
+        boat_actor->rudder = 0.0f;
+    } else {
+        if (diff > 0) {
+            step = speed;
+        } else {
+            step = -speed;
+        }
+
+        boat_actor->rudder += step;
+
+        if (boat_actor->rudder > 38.0f) {
+            boat_actor->rudder = 38.0f;
+        } else if (boat_actor->rudder < -38.0f) {
+            boat_actor->rudder = -38.0f;
+        }
+
+        rudder = FRAMERATE_ADJ(boat_actor->rudder * 0.5f);
+        boat_actor->actor_class.world.angle.y += (s16)rudder;
+    }
+
+    boat_actor->actor_class.shape_info.rotation.y = boat_actor->actor_class.world.angle.y;
+
+    /* Update wave angle based on rotation change */
+    aBT_calc_wave_angl(boat_actor, boat_actor->actor_class.shape_info.rotation.y - anglY);
+
+    /* Update speed */
+    chase_f(&boat_actor->actor_class.speed, speed, FRAMERATE_SELECT(0.003f, 0.004f));
+    Actor_position_moveF(&boat_actor->actor_class);
+
+    /* Update water height */
+    boat_actor->actor_class.world.position.y =
+        1.0f + mCoBG_GetWaterHeight_File(boat_actor->actor_class.world.position, __FILE__, 500);
+
+    mCoBG_MakeBoatCollision(&boat_actor->actor_class, &boat_actor->actor_class.world.position,
+                            &boat_actor->actor_class.shape_info.rotation.y);
+    aBT_passenger_ctrl(boat_actor);
+    cKF_SkeletonInfo_R_play(&boat_actor->keyframe);
+}
+#endif /* VERSION >= VER_DELUXE */
+
 static u32 aBT_calc_furrow_alpha(BOAT_ACTOR* boat_actor) {
     f32 speed = boat_actor->actor_class.speed;
 

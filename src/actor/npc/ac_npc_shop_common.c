@@ -1224,6 +1224,35 @@ static void aNSC_message_ctrl_talk_request_fukubiki_day(NPC_SHOP_COMMON_ACTOR* s
     }
 }
 
+#if VERSION >= VER_DELUXE
+static void aNSC_message_ctrl_set_norm_talk_info_midnight(ACTOR* actorx) {
+    mDemo_Set_msg_num(aNSC_get_msg_no(aNSC_MSG_INTERACT_START));
+}
+
+static void aNSC_message_ctrl_set_norm_talk_info_tk_music(ACTOR* actorx) {
+    mDemo_Set_msg_num(aNSC_get_msg_no(aNSC_MSG_EVENT));
+}
+
+static void aNSC_message_ctrl_force_talk_start_midnight(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    aNSC_setupAction(shop_common, play, aNSC_ACTION_REQUEST_Q_END_WAIT);
+}
+
+static void aNSC_message_ctrl_norm_talk_start_midnight(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    aNSC_setupAction(shop_common, play, aNSC_ACTION_REQUEST_Q_END_WAIT);
+}
+
+static void aNSC_message_ctrl_norm_talk_start_tk_music(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    aNSC_setupAction(shop_common, play, aNSC_ACTION_REQUEST_Q_END_WAIT);
+}
+
+static void aNSC_message_ctrl_talk_request_midnight(NPC_SHOP_COMMON_ACTOR* shop_common, PLAYER_ACTOR* player) {
+    if (player->a_btn_pressed == TRUE) {
+        mDemo_Request(mDemo_TYPE_TALK, (ACTOR*)shop_common, &aNSC_message_ctrl_set_norm_talk_info_midnight);
+        shop_common->talk_start_tim = -1;
+    }
+}
+#endif /* VERSION >= VER_DELUXE */
+
 static int aNSC_message_ctrl_sub(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play, PLAYER_ACTOR* player,
                                  int day_type) {
     static aNSC_TALK_PROC force_talk_start_proc[] = { &aNSC_message_ctrl_force_talk_start_normal_day,
@@ -3145,6 +3174,376 @@ static void aNSC_goodbye_wait_init(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY
 static void aNSC_say_goodbye_init(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
     mMsg_Set_idling_req(mMsg_Get_base_window_p());
 }
+
+/* ========================================================================
+ * Deluxe additions: monument ordering, TK music / midnight talk control,
+ * message control helpers, and monument-stone present mechanics.
+ * These 17 functions appear identically in all 4 NPC shop master objects
+ * (conv_master, depart_master, shop_master, super_master).
+ * ======================================================================== */
+#if VERSION >= VER_DELUXE
+
+#ifdef aNSC_MAMEDANUKI
+/* Duplicate for mamedanuki builds where the original is guarded by #ifndef aNSC_MAMEDANUKI */
+static void aNSC_set_rehouse_order_date(mHm_hs_c* home) {
+    lbRTC_time_c* now = &Common_Get(time).rtc_time;
+    home->size_info.upgrade_order_date.year = now->year;
+    home->size_info.upgrade_order_date.month = now->month;
+    home->size_info.upgrade_order_date.day = now->day;
+}
+#endif
+
+/* ---------- Monument / statue ordering ---------- */
+
+/**
+ * aNSC_set_order_statue - Initiate a monument order for the current player.
+ * Called when the player has fully paid off their home loan and all prior
+ * upgrade requirements are satisfied.  Sets the statue_ordered flag and
+ * records the rank so the monument actor can be spawned after the next
+ * day transition.
+ */
+static void aNSC_set_order_statue(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    u8 player_no = Common_Get(player_no);
+    int idx = mHS_get_arrange_idx(player_no);
+    mHm_hs_c* home = &Save_Get(homes)[idx];
+    mHm_rmsz_c* size = &home->size_info;
+
+    if (size->statue_ordered == FALSE && Now_Private->inventory.loan == 0) {
+        u8 statues_count = Save_Get(num_statues);
+
+        size->statue_ordered = TRUE;
+        size->statue_rank = statues_count;
+
+        statues_count += 1;
+        if (statues_count >= 4) {
+            statues_count = 3;
+        }
+        Save_Get(num_statues) = statues_count;
+
+        aNSC_set_rehouse_order_date(home);
+    }
+}
+
+/**
+ * aNSC_check_statue_order - Check whether a statue/monument order is
+ * pending and transition to the appropriate dialogue action.
+ */
+static void aNSC_check_statue_order(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    u8 player_no = Common_Get(player_no);
+    int idx = mHS_get_arrange_idx(player_no);
+    mHm_rmsz_c* size = &Save_Get(homes)[idx].size_info;
+
+    if (size->statue_ordered == TRUE && size->next_size == mHm_HOMESIZE_STATUE) {
+        mDemo_Set_msg_num(aNSC_get_msg_no(aNSC_MSG_STATUE_BUILT));
+        size->statue_ordered = FALSE;
+        aNSC_setupAction(shop_common, play, aNSC_ACTION_SAY_HELLO_APPROACH);
+    } else {
+        aNSC_setupAction(shop_common, play, aNSC_ACTION_REQUEST_Q_ANSWER_WAIT);
+    }
+}
+
+/**
+ * aNSC_check_statue_order2 - Secondary statue order check, used as
+ * a follow-up verification after the initial dialogue sequence.
+ */
+static void aNSC_check_statue_order2(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    u8 player_no = Common_Get(player_no);
+    int idx = mHS_get_arrange_idx(player_no);
+    mHm_rmsz_c* size = &Save_Get(homes)[idx].size_info;
+
+    if (size->statue_ordered == TRUE) {
+        aNSC_setupAction(shop_common, play, aNSC_ACTION_REQUEST_Q_END_WAIT);
+    } else {
+        aNSC_setupAction(shop_common, play, aNSC_ACTION_REQUEST_Q_ANSWER_WAIT);
+    }
+}
+
+/**
+ * aNSC_check_statue_order_init - Initialisation for the statue order
+ * check action.  Stops movement and resets the demo order value.
+ */
+static void aNSC_check_statue_order_init(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 0x9, 0x0);
+    aNSC_set_stop_spd(shop_common);
+}
+
+/* ---------- TK Music / Midnight talk-info helpers ---------- */
+
+/**
+ * aNSC_set_talk_info_message_ctrl_tk_music - Set the talk info when a
+ * K.K. Slider concert is active.  The shop master acknowledges the
+ * event and declines normal business.
+ */
+static void aNSC_set_talk_info_message_ctrl_tk_music(ACTOR* actorx) {
+    mDemo_Set_msg_num(aNSC_get_msg_no(aNSC_MSG_EVENT));
+}
+
+/**
+ * aNSC_set_talk_info_message_ctrl_midnight - Set the talk info during
+ * midnight hours (the shop is closed).  Uses a generic "come back
+ * later" style message.
+ */
+static void aNSC_set_talk_info_message_ctrl_midnight(ACTOR* actorx) {
+    mDemo_Set_msg_num(aNSC_get_msg_no(aNSC_MSG_INTERACT_START));
+}
+
+/* ---------- Message control: force / normal talk ---------- */
+
+/**
+ * aNSC_message_ctrl_force_talk_start - Force-start a conversation
+ * when the player is within close proximity.  In Deluxe, this
+ * additionally accounts for midnight / TK music conditions.
+ */
+static void aNSC_message_ctrl_force_talk_start(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    mActor_name_t sell_item = shop_common->sell_item;
+
+    if (sell_item != EMPTY_NO) {
+        int next_act_idx = aNSC_ACTION_SELL_CHECK_BEFORE;
+
+        if (ITEM_NAME_GET_TYPE(sell_item) == NAME_TYPE_ITEM1) {
+            switch (ITEM_NAME_GET_CAT(sell_item)) {
+                case ITEM1_CAT_CLOTH:
+                case ITEM1_CAT_CARPET:
+                case ITEM1_CAT_WALL:
+                    next_act_idx = aNSC_ACTION_SHOW_ITEM_CHECK;
+                    break;
+                default:
+                    if (ITEM_IS_PAINT(sell_item) && mLd_PlayerManKindCheck()) {
+                        next_act_idx = aNSC_ACTION_REQUEST_Q_END_WAIT;
+                    }
+                    break;
+            }
+        }
+
+        aNSC_setupAction(shop_common, play, next_act_idx);
+    }
+}
+
+/**
+ * aNSC_message_ctrl_norm_talk_start - Normal-start a conversation
+ * (player approached and pressed A).  Transitions to the request-Q
+ * answer wait state.
+ */
+static void aNSC_message_ctrl_norm_talk_start(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    aNSC_setupAction(shop_common, play, aNSC_ACTION_REQUEST_Q_ANSWER_WAIT);
+}
+
+/**
+ * aNSC_message_ctrl_force_talk_request - Handle a forced talk request
+ * from the NPC side (the shopkeeper calls out to the player).
+ * Determines whether to show a sale prompt or a browse prompt.
+ */
+static void aNSC_message_ctrl_force_talk_request(NPC_SHOP_COMMON_ACTOR* shop_common, PLAYER_ACTOR* player) {
+    shop_common->sell_item = EMPTY_NO;
+
+    if (player->a_btn_pressed == TRUE) {
+        mActor_name_t fg_item;
+        int ux, uz;
+
+        mFI_Wpos2UtNum(&ux, &uz, player->forward_ut_pos);
+        fg_item = CLIP(shop_design_clip)->unitNum2ItemNo_proc(ux, uz);
+
+        if (fg_item != EMPTY_NO && fg_item != RSV_NO) {
+            mDemo_REQUEST_PROC req_proc = (mDemo_REQUEST_PROC)none_proc1;
+
+            shop_common->sell_item = fg_item;
+            shop_common->ut_x = ux;
+            shop_common->ut_z = uz;
+
+            switch (ITEM_NAME_GET_TYPE(fg_item)) {
+                case NAME_TYPE_FTR0:
+                case NAME_TYPE_FTR1:
+                    req_proc = aNSC_set_talk_info_sell_item;
+                    break;
+                case NAME_TYPE_ITEM1:
+                    switch (ITEM_NAME_GET_CAT(fg_item)) {
+                        case ITEM1_CAT_CARPET:
+                        case ITEM1_CAT_WALL:
+                            req_proc = aNSC_set_talk_info_show_item;
+                            break;
+                        case ITEM1_CAT_CLOTH:
+                            req_proc = aNSC_set_talk_info_show_cloth;
+                            break;
+                        default:
+                            req_proc = aNSC_set_talk_info_sell_item;
+                            break;
+                    }
+                    break;
+            }
+
+            mDemo_Request(mDemo_TYPE_SPEAK, (ACTOR*)shop_common, req_proc);
+            shop_common->talk_start_tim = -1;
+        }
+    }
+}
+
+/**
+ * aNSC_message_ctrl_norm_talk_request - Handle a normal talk request
+ * (player walks up and presses A without a forced prompt).
+ * Identical flow to force but with TYPE_TALK instead of TYPE_SPEAK.
+ */
+static void aNSC_message_ctrl_norm_talk_request(NPC_SHOP_COMMON_ACTOR* shop_common, PLAYER_ACTOR* player) {
+    aNSC_message_ctrl_force_talk_request(shop_common, player);
+}
+
+/* ---------- Start-wait variant 5 ---------- */
+
+/**
+ * aNSC_set_talk_info_start_wait5 - Fifth start-wait talk-info variant.
+ * Used in Deluxe when a monument order completion notification is
+ * needed.  Sets the appropriate monument-completion message.
+ */
+static void aNSC_set_talk_info_start_wait5(ACTOR* actorx) {
+    NPC_SHOP_COMMON_ACTOR* shop_common = (NPC_SHOP_COMMON_ACTOR*)actorx;
+    mDemo_Set_msg_num(aNSC_get_msg_no(aNSC_MSG_REHOUSE_STATUE));
+    shop_common->next_action = aNSC_ACTION_SAY_HELLO_APPROACH;
+}
+
+/* ---------- Request-Q answer wait: normal / midnight ---------- */
+
+/**
+ * aNSC_request_Q_answer_wait_normal - Answer-wait handler for normal
+ * daytime hours.  Presents the standard set of shop interaction
+ * choices (buy / sell / catalogue / cancel).
+ */
+static void aNSC_request_Q_answer_wait_normal(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    static int msg_no[5] = {
+        aNSC_MSG_OTHER, aNSC_MSG_SELL_START, aNSC_MSG_ORDER_FULL,
+        aNSC_MSG_SHOW_CATALOGUE, aNSC_MSG_INTERACT_CANCEL,
+    };
+    static int next_act_idx[5] = {
+        aNSC_ACTION_REQUEST_Q_ANSWER_WAIT2, aNSC_ACTION_ANSWER_BUY_ITEM,
+        aNSC_ACTION_REQUEST_Q_ANSWER_WAIT,  aNSC_ACTION_19_ANSWER_BUY_ITEM,
+        aNSC_ACTION_REQUEST_Q_END_WAIT,
+    };
+
+    int res = mDemo_Get_OrderValue(mDemo_TYPE_4, 0x9);
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (res != 0) {
+        if (mMsg_Check_MainNormalContinue(msg_p) == TRUE) {
+            int next;
+
+            mDemo_Set_msg_num(aNSC_get_msg_no(aNSC_MSG_INTERACT_START));
+
+            switch (mChoice_Get_ChoseNum(mChoice_Get_base_window_p())) {
+                case mChoice_CHOICE0:
+                    next = 1;
+                    break;
+                case mChoice_CHOICE1:
+                    if (aNSC_getP_free_ftr_order() == FALSE) {
+                        next = 2;
+                    } else {
+                        next = 3;
+                    }
+                    break;
+                case mChoice_CHOICE2:
+                    next = 0;
+                    break;
+                default:
+                    next = 4;
+                    break;
+            }
+
+            mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 0x9, 0x0);
+            aNSC_Set_continue_msg_num(msg_p, shop_common, aNSC_get_msg_no(msg_no[next]));
+            aNSC_setupAction(shop_common, play, next_act_idx[next]);
+        }
+    }
+}
+
+/**
+ * aNSC_request_Q_answer_wait_midnight - Answer-wait handler for
+ * midnight hours.  Offers a reduced set of choices since the shop
+ * operates in limited capacity during late night.
+ */
+static void aNSC_request_Q_answer_wait_midnight(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    int res = mDemo_Get_OrderValue(mDemo_TYPE_4, 0x9);
+    mMsg_Window_c* msg_p = mMsg_Get_base_window_p();
+
+    if (res != 0) {
+        if (mMsg_Check_MainNormalContinue(msg_p) == TRUE) {
+            int next_act_idx;
+
+            switch (mChoice_Get_ChoseNum(mChoice_Get_base_window_p())) {
+                case mChoice_CHOICE0:
+                    next_act_idx = aNSC_ACTION_REQUEST_Q_ANSWER_WAIT2;
+                    break;
+                default:
+                    next_act_idx = aNSC_ACTION_REQUEST_Q_END_WAIT;
+                    break;
+            }
+
+            mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 0x9, 0x0);
+            aNSC_setupAction(shop_common, play, next_act_idx);
+        }
+    }
+}
+
+/* ---------- Monument-stone present mechanics ---------- */
+
+/**
+ * aNSC_ms_present_start_wait - Wait for the monument stone present
+ * hand-over sequence to begin.  Polls the demo order value until the
+ * player is ready to receive.
+ */
+static void aNSC_ms_present_start_wait(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    int value = mDemo_Get_OrderValue(mDemo_TYPE_4, 0x01);
+
+    if (value == 0x2) {
+        aNSC_setupAction(shop_common, play, aNSC_ACTION_PC_PRESENT_TRANS_TAKEOUT);
+    }
+}
+
+/**
+ * aNSC_ms_present_trans_takeout - Spawn the monument stone item in
+ * the shopkeeper's hand and begin the hand-over animation.
+ */
+static void aNSC_ms_present_trans_takeout(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    if (shop_common->npc_class.left_hand.item_actor_p == NULL) {
+        ACTOR* actor = CLIP(handOverItem_clip)->birth_proc(
+            shop_common->password.item, 0x7, 0x1, (ACTOR*)shop_common);
+
+        if (actor) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc((ACTOR*)shop_common, 0x1);
+            shop_common->npc_class.left_hand.item_actor_p = actor;
+        }
+    }
+
+    if (shop_common->npc_class.draw.main_animation_state == cKF_STATE_STOPPED) {
+        if (CLIP(handOverItem_clip)->master_actor == (ACTOR*)shop_common) {
+            CLIP(handOverItem_clip)->chg_request_mode_proc(
+                (ACTOR*)shop_common, aHOI_REQUEST_TRANS_WAIT);
+            aNSC_setupAction(shop_common, play, aNSC_ACTION_PC_PRESENT_TRANS_WAIT);
+        }
+    }
+}
+
+/**
+ * aNSC_ms_present_trans_wait - Wait for the hand-over item transfer
+ * to complete (the player takes the item).
+ */
+static void aNSC_ms_present_trans_wait(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    if (CLIP(handOverItem_clip)->master_actor != (ACTOR*)shop_common) {
+        aNSC_setupAction(shop_common, play, aNSC_ACTION_PC_PRESENT_END_WAIT);
+    }
+}
+
+/**
+ * aNSC_ms_present_trans_takeout_init - Initialise the monument stone
+ * present takeout action.  Plays the rummaging sound effect, sets the
+ * item in the player's possession, and locks the message window.
+ */
+static void aNSC_ms_present_trans_takeout_init(NPC_SHOP_COMMON_ACTOR* shop_common, GAME_PLAY* play) {
+    ACTOR* actorx = (ACTOR*)shop_common;
+
+    mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 0x1, 0x0);
+    sAdo_OngenTrgStart(NA_SE_GASAGOSO, &actorx->world.position);
+    mMsg_Set_LockContinue(mMsg_Get_base_window_p());
+    shop_common->npc_class.head.lock_flag = TRUE;
+}
+
+#endif /* VERSION >= VER_DELUXE */
 
 // clang-format off
 static void aNSC_init_proc(NPC_SHOP_COMMON_ACTOR *shop_common, GAME_PLAY* play, int action) {

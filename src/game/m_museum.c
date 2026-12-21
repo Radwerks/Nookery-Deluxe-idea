@@ -29,6 +29,21 @@ extern void mMsm_GetMuseumMailName(Mail_nm_c* name) {
     name->type = mMl_NAME_TYPE_MUSEUM;
 }
 
+#if VERSION < VER_DELUXE
+static void mMsm_OrderInformationMail() {
+    Private_c* priv = Save_Get(private_data);
+    int i;
+
+    for (i = 0; i < PLAYER_NUM; i++) {
+        if (mPr_NullCheckPersonalID(&priv->player_ID) == FALSE && mPr_CheckMuseumAddress(priv) == FALSE) {
+            priv->museum_record.send_info_mail = TRUE;
+        }
+
+        priv++;
+    }
+}
+#endif
+
 static void mMsm_OrderInformationMail() {
     Private_c* priv = Save_Get(private_data);
     int i;
@@ -582,6 +597,12 @@ extern void mMsm_DepositFossil(u8 deposit_record, int fossil_count, u16* cancel_
             deposit_count--;
         }
 
+#if VERSION < VER_DELUXE
+        if (send_order_info) {
+            mMsm_OrderInformationMail();
+        }
+#endif
+
         if (send_order_info) {
             mMsm_OrderInformationMail();
         }
@@ -662,3 +683,32 @@ extern void mMsm_SendCompMail() {
         priv++;
     }
 }
+
+#if VERSION >= VER_DELUXE
+/* Deluxe: send fossil purchase info mail to contacted players who haven't received it yet */
+static void mMsm_SendPurchaseInfoMail() {
+    Private_c* priv = Save_Get(private_data);
+    int i;
+
+    for (i = 0; i < PLAYER_NUM; i++) {
+        if (mPr_NullCheckPersonalID(&priv->player_ID) == FALSE &&
+            priv->museum_record.contacted == TRUE &&
+            (priv->state_flags & mPr_FLAG_MUSEUM_PURCHASE_INFO_SENT) == 0) {
+            if (mMl_send_mail_postoffice(&priv->player_ID, i, EMPTY_NO, ITM_PAPER24,
+                                         mMsm_PURCHASE_INFO_MAIL_NO, l_museum_name_str,
+                                         mMl_DATA2, mMl_TYPE_MAIL) == TRUE) {
+                priv->state_flags |= mPr_FLAG_MUSEUM_PURCHASE_INFO_SENT;
+            }
+        }
+
+        priv++;
+    }
+}
+
+/* Deluxe: check if enough fossils are displayed and send purchase info mail */
+extern void mMsm_CheckSendPurchaseInfoMail() {
+    if (mMmd_CountDisplayedFossil() >= mMsm_FOSSIL_PURCHASE_THRESHOLD) {
+        mMsm_SendPurchaseInfoMail();
+    }
+}
+#endif

@@ -370,6 +370,12 @@ static void aBEE_actor_move(ACTOR* actorx, GAME* game) {
     }
 }
 
+#if VERSION >= VER_DELUXE
+extern f32 aBEE_get_force_catch_dist(void) {
+    return 40.0f;
+}
+#endif /* VERSION >= VER_DELUXE */
+
 static void aBEE_actor_draw(ACTOR* actorx, GAME* game) {
     GAME_PLAY* play = (GAME_PLAY*)game;
     GRAPH* graph;

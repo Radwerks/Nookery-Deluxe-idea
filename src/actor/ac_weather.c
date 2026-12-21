@@ -80,10 +80,15 @@ static void aWeather_SysLevStop(u8 flag) {
 }
 
 static void aWeather_weatherinfo_CommonSet(s16 type, s16 intensity) {
-
+#if VERSION >= VER_DELUXE
+    if (type >= mEnv_WEATHER_NUM) {
+        type = 0;
+    }
+#else
     if (type >= mEnv_WEATHER_LEAVES) {
         type = 0;
     }
+#endif
 
     Common_Set(weather, type);
     Common_Set(weather_intensity, intensity);

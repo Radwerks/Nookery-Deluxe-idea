@@ -969,6 +969,480 @@ static int mMsg_Main_Cursol_PutString_AmPm_ControlCursol(mMsg_Window_c* msg_p, i
   return mMsg_RESULT_VOID;
 }
 
+#if VERSION >= VER_DELUXE
+
+static int mMsg_Main_Cursol_NoOp_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    msg_p->continue_cancel_flag |= 0x8000;
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_StartKeyChk_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    msg_p->continue_cancel_flag |= 0x10000;
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_StopKeyChk_ControlCursol_sub(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+
+    msg_data->msg_len = mMsg_CopyRamdomNumber2(data, idx, msg_data->msg_len);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_StopKeyChk_dummy(mMsg_Window_c* msg_p, int* idx_p) {
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_StopKeyChk_init(mMsg_Window_c* msg_p, int* idx_p) {
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    msg_p->continue_cancel_flag |= 0x400000;
+    msg_p->key_cnt_a = 0;
+    msg_p->key_cnt_b = 0;
+    msg_p->key_cnt_x = 0;
+    msg_p->key_cnt_y = 0;
+    msg_p->key_cnt_other = 0;
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_StopKeyChk_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    u8 str[mMsg_FREE_STRING_LEN];
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    msg_p->continue_cancel_flag &= ~0x400000;
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_a, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, str, mMsg_FREE_STRING_LEN);
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_b, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR1, str, mMsg_FREE_STRING_LEN);
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_x, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR2, str, mMsg_FREE_STRING_LEN);
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_y, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR3, str, mMsg_FREE_STRING_LEN);
+
+    {
+        u16 total = msg_p->key_cnt_a + msg_p->key_cnt_b + msg_p->key_cnt_x +
+                    msg_p->key_cnt_y + msg_p->key_cnt_other;
+
+        mFont_UnintToString(str, mMsg_FREE_STRING_LEN, total, 4, TRUE, FALSE, TRUE);
+        mMsg_Set_free_str(msg_p, mMsg_FREE_STR4, str, mMsg_FREE_STRING_LEN);
+    }
+
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_ChkBKey_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    u8 str[mMsg_FREE_STRING_LEN];
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_x, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, str, mMsg_FREE_STRING_LEN);
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_b, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR1, str, mMsg_FREE_STRING_LEN);
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_x, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR2, str, mMsg_FREE_STRING_LEN);
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, msg_p->key_cnt_y, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR3, str, mMsg_FREE_STRING_LEN);
+
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_ChkAllKey_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    u8 str[mMsg_FREE_STRING_LEN];
+    u16 total;
+
+    total = msg_p->key_cnt_a + msg_p->key_cnt_b + msg_p->key_cnt_x +
+            msg_p->key_cnt_y + msg_p->key_cnt_other;
+
+    mFont_UnintToString(str, mMsg_FREE_STRING_LEN, total, 4, TRUE, FALSE, TRUE);
+    mMsg_Set_free_str(msg_p, mMsg_FREE_STR4, str, mMsg_FREE_STRING_LEN);
+
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_StyleJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int base_idx;
+    u8 threshold;
+    u16 jump_msg;
+    u16 total;
+
+    base_idx = idx + msg_data->text_buf.data[0] + 0x20; /* approximate offset calculation */
+    threshold = data[idx + 2];
+    jump_msg = (data[idx + 3] << 8) | data[idx + 4];
+
+    total = msg_p->key_cnt_a + msg_p->key_cnt_b + msg_p->key_cnt_x +
+            msg_p->key_cnt_y + msg_p->key_cnt_other;
+
+    if (total >= threshold) {
+        mMsg_Set_continue_msg_num(msg_p, jump_msg);
+    }
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_MonumentJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u16 msg_default;
+    u16 msg_alt;
+    u16 msg_alt2;
+    ACTOR* actor_p;
+    u8 style;
+    u8 style_a;
+    u8 style_b;
+
+    data_ofs = idx + 2;
+    msg_default = (data[data_ofs + 2] << 8) | data[data_ofs + 3];
+    msg_alt = (data[data_ofs] << 8) | data[data_ofs + 1];
+    msg_alt2 = (data[data_ofs + 4] << 8) | data[data_ofs + 5];
+
+    actor_p = msg_p->client_actor_p;
+    if (actor_p != NULL && actor_p->npc_id >= 0) {
+        style = mNpc_GetLooks(actor_p->npc_id);
+    } else {
+        style = Common_Get(now_private)->player_ID.player_name[0] >> 4;
+    }
+
+    style_a = mNpc_GetLooks(0);
+    if (style == style_a) {
+        msg_default = msg_alt;
+    } else {
+        style_b = mNpc_GetLooks(0);
+        if (style == style_b) {
+            msg_default = msg_alt2;
+        }
+    }
+
+    mMsg_Set_continue_msg_num(msg_p, msg_default);
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_NpcNamePersonalPass_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u16 npc_id;
+    u16 msg_default;
+    u16 msg_alt;
+
+    data_ofs = idx + 2;
+    msg_alt = (data[data_ofs] << 8) | data[data_ofs + 1];
+    msg_default = (data[data_ofs + 2] << 8) | data[data_ofs + 3];
+
+    npc_id = mNpc_GetSpecies(msg_p->client_actor_p);
+    if (npc_id != 0) {
+        u8 name[mMsg_FREE_STRING_LEN];
+
+        mString_Load_StringFromRom(name, mMsg_FREE_STRING_LEN, npc_id + 0x7FF);
+        mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, name, mMsg_FREE_STRING_LEN);
+    } else {
+        msg_default = msg_alt;
+    }
+
+    mMsg_Set_continue_msg_num(msg_p, msg_default);
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_PutString_PlClothType_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u8 cloth_type;
+    u8 cloth_str[8];
+    u16 jump_msg;
+
+    data_ofs = idx + 2;
+    cloth_type = data[data_ofs];
+    jump_msg = (data[data_ofs + 1] << 8) | data[data_ofs + 2];
+
+    cloth_type--;
+
+    if (mNT_get_cloth_type(0, cloth_type, 0)) {
+        mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, cloth_str, 8);
+        mMsg_Set_continue_msg_num(msg_p, jump_msg);
+        (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    } else {
+        (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    }
+
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_PlayerShirtSameJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+
+    msg_p->continue_cancel_flag &= ~0x8000;
+
+    {
+        u8* buf = msg_data->text_buf.data;
+        int len = msg_data->msg_len;
+
+        msg_data->msg_len = mMsg_CopyPlClothType(buf, idx, len, FALSE);
+    }
+
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_MyDesignJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    ACTOR* actor_p;
+    u16 npc_item;
+    u16 player_item;
+    u16 msg_no;
+    u16 msg_alt;
+
+    actor_p = msg_p->client_actor_p;
+    data_ofs = idx + 2;
+    msg_no = (data[data_ofs] << 8) | data[data_ofs + 1];
+    msg_alt = (data[data_ofs + 2] << 8) | data[data_ofs + 3];
+
+    if (actor_p != NULL && actor_p->npc_id >= 0) {
+        npc_item = actor_p->npc_id;
+    }
+
+    player_item = Common_Get(now_private)->player_ID.player_name[0];
+    if (npc_item == player_item) {
+        msg_no = msg_alt;
+    }
+
+    mMsg_Set_continue_msg_num(msg_p, msg_no);
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+
+    {
+        u8 name_buf[mMsg_FREE_STRING_LEN];
+
+        mNpc_GetNpcWorldNameTableNo(name_buf, npc_item);
+        mMsg_Set_free_str(msg_p, mMsg_FREE_STR0, name_buf, mMsg_FREE_STRING_LEN);
+
+        mNpc_GetNpcWorldNameTableNo(name_buf, player_item);
+        mMsg_Set_free_str(msg_p, mMsg_FREE_STR1, name_buf, mMsg_FREE_STRING_LEN);
+    }
+
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_HaveFruitJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u8 check_type;
+    u16 jump_msg;
+    int result = 0;
+
+    data_ofs = idx + 2;
+    check_type = data[data_ofs];
+    jump_msg = (data[data_ofs + 1] << 8) | data[data_ofs + 2];
+
+    if (check_type == 1) {
+        u16 item = Common_Get(now_private)->player_ID.player_name[0];
+        if (item >= 0xFE20 && item <= 0xFE20) {
+            result = 1;
+        }
+    } else if (check_type == 2) {
+        u16 item = Common_Get(now_private)->inventory.pockets[0];
+        if (item >= 0x2224 && item <= 0x222B) {
+            result = 1;
+        }
+    } else if (check_type == 3) {
+        Private_c* foreigner = mPr_GetForeignerP();
+        u8 val;
+        if (foreigner != NULL) {
+            val = foreigner->gender;
+        } else {
+            val = 0xFF;
+        }
+        if (val != 0xFF) {
+            result = 1;
+        }
+    } else if (check_type == 4) {
+        if (TRUE) { /* TODO: Deluxe mScn_ObtainCarpetBank returns int */
+            result = 1;
+        }
+    } else if (check_type == 5) {
+        if (TRUE) { /* TODO: Deluxe mRmTp_CheckNowPlayerHouseCarpet_MyOriginal */
+            result = 1;
+        }
+    }
+
+    if (result != 0) {
+        mMsg_Set_continue_msg_num(msg_p, jump_msg);
+    }
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_NPCTribeCheckJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u8 tribe_idx;
+    u16 jump_msg;
+    int race;
+    int i;
+
+    data_ofs = idx + 2;
+    tribe_idx = data[data_ofs];
+    jump_msg = (data[data_ofs + 1] << 8) | data[data_ofs + 2];
+
+    if (tribe_idx == 0 || tribe_idx >= 9) {
+        tribe_idx = 1;
+    }
+
+    race = mNpc_GetRace(msg_p->client_actor_p);
+
+    for (i = 0; i < 15; i++) {
+        mActor_name_t npc_id = Common_Get(now_private)->inventory.pockets[i];
+        if (npc_id >= 0x2800 && npc_id <= 0x2864) {
+            int npc_race = mNpc_GetRace(NULL);
+            if (race == npc_race) {
+                mMsg_Set_continue_msg_num(msg_p, jump_msg);
+                break;
+            }
+        }
+    }
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_FruitTreeJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u8 fruit_type;
+    u16 jump_msg;
+    u8 actual_type;
+
+    data_ofs = idx + 2;
+    fruit_type = data[data_ofs] - 1;
+    jump_msg = (data[data_ofs + 1] << 8) | data[data_ofs + 2];
+
+    actual_type = mNpc_GetLooks(msg_p->client_actor_p->npc_id);
+
+    if (fruit_type == actual_type) {
+        mMsg_Set_continue_msg_num(msg_p, jump_msg);
+    }
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    msg_p->end_text_cursor_idx = *idx_p;
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_ForeignerJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u8 check_val;
+    u16 jump_msg;
+
+    data_ofs = idx + 2;
+    check_val = data[data_ofs];
+    jump_msg = (data[data_ofs + 1] << 8) | data[data_ofs + 2];
+
+    if (check_val == 0 || check_val >= 9) {
+        check_val = 1;
+    }
+
+    {
+        int result = mFI_GetItemNumField(0x2800, 0x2864);
+        if (result != 0) {
+            mMsg_Set_continue_msg_num(msg_p, jump_msg);
+        }
+    }
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    msg_p->end_text_cursor_idx = *idx_p;
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_ShopLevelJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u16 msg_no;
+    u16 msg_alt;
+    int level;
+
+    data_ofs = idx + 2;
+    msg_no = (data[data_ofs] << 8) | data[data_ofs + 1];
+    msg_alt = (data[data_ofs + 2] << 8) | data[data_ofs + 3];
+
+    level = mSP_GetShopLevel();
+
+    if (level == 0) {
+        mMsg_Set_continue_msg_num(msg_p, msg_no);
+    } else {
+        mMsg_Set_continue_msg_num(msg_p, msg_alt);
+    }
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+static int mMsg_Main_Cursol_HouseLevelJump_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
+    mMsg_Data_c* msg_data = msg_p->msg_data;
+    u8* data = msg_data->text_buf.data;
+    int idx = *idx_p;
+    int data_ofs;
+    u16 msg_0;
+    u16 msg_1;
+    u16 msg_2;
+    u16 msg_3;
+    int level;
+
+    data_ofs = idx + 2;
+    msg_0 = (data[data_ofs] << 8) | data[data_ofs + 1];
+    msg_1 = (data[data_ofs + 2] << 8) | data[data_ofs + 3];
+    msg_2 = (data[data_ofs + 4] << 8) | data[data_ofs + 5];
+    msg_3 = (data[data_ofs + 6] << 8) | data[data_ofs + 7];
+
+    level = mSP_GetRealShopLevel();
+
+    if (level == 0) {
+        mMsg_Set_continue_msg_num(msg_p, msg_0);
+    } else if (level == 1) {
+        mMsg_Set_continue_msg_num(msg_p, msg_1);
+    } else if (level == 2) {
+        mMsg_Set_continue_msg_num(msg_p, msg_2);
+    } else {
+        mMsg_Set_continue_msg_num(msg_p, msg_3);
+    }
+
+    (*idx_p) += mMsg_Set_SizeCode(msg_p, *idx_p);
+    return mMsg_RESULT_VOID;
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 static int mMsg_Main_Cursol_Proc_ControlCursol(mMsg_Window_c* msg_p, int* idx_p) {
   u8* data = msg_p->msg_data->text_buf.data;
 
@@ -1096,7 +1570,26 @@ static int mMsg_Main_Cursol_Proc_ControlCursol(mMsg_Window_c* msg_p, int* idx_p)
       &mMsg_Main_Cursol_SetNextMessage4_ControlCursol,
       &mMsg_Main_Cursol_SetNextMessage5_ControlCursol,
       &mMsg_Main_Cursol_SetSelectString5_ControlCursol,
-      &mMsg_Main_Cursol_SetSelectString6_ControlCursol
+      &mMsg_Main_Cursol_SetSelectString6_ControlCursol,
+#if VERSION >= VER_DELUXE
+      &mMsg_Main_Cursol_NoOp_ControlCursol,
+      &mMsg_Main_Cursol_StartKeyChk_ControlCursol,
+      &mMsg_Main_Cursol_StopKeyChk_ControlCursol,
+      &mMsg_Main_Cursol_ChkBKey_ControlCursol,
+      &mMsg_Main_Cursol_ChkAllKey_ControlCursol,
+      &mMsg_Main_Cursol_StyleJump_ControlCursol,
+      &mMsg_Main_Cursol_MonumentJump_ControlCursol,
+      &mMsg_Main_Cursol_NpcNamePersonalPass_ControlCursol,
+      &mMsg_Main_Cursol_PutString_PlClothType_ControlCursol,
+      &mMsg_Main_Cursol_PlayerShirtSameJump_ControlCursol,
+      &mMsg_Main_Cursol_MyDesignJump_ControlCursol,
+      &mMsg_Main_Cursol_HaveFruitJump_ControlCursol,
+      &mMsg_Main_Cursol_NPCTribeCheckJump_ControlCursol,
+      &mMsg_Main_Cursol_FruitTreeJump_ControlCursol,
+      &mMsg_Main_Cursol_ForeignerJump_ControlCursol,
+      &mMsg_Main_Cursol_ShopLevelJump_ControlCursol,
+      &mMsg_Main_Cursol_HouseLevelJump_ControlCursol,
+#endif
     };
 
     int type = data[(*idx_p) + 1];
@@ -1140,6 +1633,13 @@ static int mMsg_Main_Cursol_ControlCursol(mMsg_Window_c* msg_p) {
     else {
       msg_p->status_flags &= ~mMsg_STATUS_FLAG_FAST_TEXT;
     }
+  }
+#endif
+
+#if VERSION >= VER_DELUXE
+  /* Deluxe: holding L or R also speeds up text */
+  if ((chkButton(BUTTON_L) || chkButton(BUTTON_R)) && (msg_p->status_flags & mMsg_STATUS_FLAG_CURSOL_JUST) == 0) {
+    msg_p->status_flags |= mMsg_STATUS_FLAG_FAST_TEXT;
   }
 #endif
 

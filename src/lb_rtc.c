@@ -971,6 +971,55 @@ extern void lbRTC_Sub_Date(lbRTC_time_c* time, const lbRTC_time_c* sub_time) {
 }
 */
 
+#if VERSION >= VER_DELUXE
+/**
+ * @brief Deluxe: Get interval days sub function (200B).
+ *
+ * Calculates the number of days represented by an OSRTCTime structure,
+ * converting from the hardware RTC format to a day count.
+ *
+ * @param rtc_time Pointer to the OSRTCTime structure.
+ * @return Number of days.
+ */
+static int lbRTC_GetIntervalDays_sub(const lbRTC_time_c* rtc_time) {
+    static const int total_days[2][lbRTC_MONTHS_MAX + 1] = {
+        { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365 },
+        { 0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366 }
+    };
+
+    int leap = (rtc_time->year % 4) == 0;
+    int days = 0;
+    int y;
+
+    for (y = 1901; y < rtc_time->year; y++) {
+        days += ((y % 4) == 0) ? 366 : 365;
+    }
+
+    days += total_days[leap][rtc_time->month - 1];
+    days += rtc_time->day - 1;
+
+    return days;
+}
+
+/**
+ * @brief Deluxe: Get interval days new version (72B).
+ *
+ * Calculates the number of days between two times using the
+ * sub function, returning the absolute difference.
+ *
+ * @param t0 Pointer to the first lbRTC_time_c structure.
+ * @param t1 Pointer to the second lbRTC_time_c structure.
+ * @return Number of days between the two dates.
+ */
+extern int lbRTC_GetIntervalDays_new(const lbRTC_time_c* t0, const lbRTC_time_c* t1) {
+    int days0 = lbRTC_GetIntervalDays_sub(t0);
+    int days1 = lbRTC_GetIntervalDays_sub(t1);
+    int diff = days1 - days0;
+
+    return diff >= 0 ? diff : 0;
+}
+#endif /* VER_DELUXE */
+
 /**
  * @brief Calculate the day of the week for a given date.
  *

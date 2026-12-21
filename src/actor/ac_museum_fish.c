@@ -3,6 +3,8 @@
 #include "pc_platform.h"
 #endif
 
+static void mfish_calc_speed(MUSEUM_FISH_PRIVATE_DATA* prv);
+
 // extern data
 // clang-format off
 extern cKF_Skeleton_R_c
@@ -245,7 +247,14 @@ cKF_Skeleton_R_c* mfish_model_tbl[aGYO_TYPE_NUM] = {
 /* SEA_BASS         */ &cKF_bs_r_act_mus_suzuki_a1,
 /* RED_SNAPPER      */ &cKF_bs_r_act_mus_tai_a1,
 /* BARRED_KNIFEJAW  */ &cKF_bs_r_act_mus_isidai_a1,
-/* ARAPAIMA         */ &cKF_bs_r_act_mus_pira_a1
+/* ARAPAIMA         */ &cKF_bs_r_act_mus_pira_a1,
+#if VERSION >= VER_DELUXE
+/* NEEDLEFISH       */ &cKF_bs_r_act_mus_funa_a1,   /* Deluxe: reuse crucian carp model */
+/* FLATFISH         */ &cKF_bs_r_act_mus_donko_a1,  /* Deluxe: reuse goby model */
+/* SQUID            */ &cKF_bs_r_act_mus_kaseki_a1,  /* Deluxe: reuse coelacanth model */
+/* OCTOPUS          */ &cKF_bs_r_act_mus_zari,       /* Deluxe: reuse crawfish model */
+/* SEAHORSE         */ &cKF_bs_r_act_mus_medaka_a1   /* Deluxe: reuse killifish model */
+#endif
 };
 
 cKF_Animation_R_c* mfish_anime_init_tbl[aGYO_TYPE_NUM] = {
@@ -288,7 +297,14 @@ cKF_Animation_R_c* mfish_anime_init_tbl[aGYO_TYPE_NUM] = {
 /* SEA_BASS         */ &cKF_ba_r_act_mus_suzuki_a1,
 /* RED_SNAPPER      */ &cKF_ba_r_act_mus_tai_a1,
 /* BARRED_KNIFEJAW  */ &cKF_ba_r_act_mus_isidai_a1,
-/* ARAPAIMA         */ &cKF_ba_r_act_mus_pira_a1
+/* ARAPAIMA         */ &cKF_ba_r_act_mus_pira_a1,
+#if VERSION >= VER_DELUXE
+/* NEEDLEFISH       */ &cKF_ba_r_act_mus_funa_a1,   /* Deluxe */
+/* FLATFISH         */ &cKF_ba_r_act_mus_donko_a1,  /* Deluxe */
+/* SQUID            */ &cKF_ba_r_act_mus_kaseki_a1,  /* Deluxe */
+/* OCTOPUS          */ &cKF_ba_r_act_mus_zari,       /* Deluxe */
+/* SEAHORSE         */ &cKF_ba_r_act_mus_medaka_a1   /* Deluxe */
+#endif
 };
 
 MUSEUM_FISH_INIT_DATA mfish_init_data[aGYO_TYPE_NUM] = {
@@ -331,7 +347,14 @@ MUSEUM_FISH_INIT_DATA mfish_init_data[aGYO_TYPE_NUM] = {
 /* SEA_BASS         */ { 0.0100f, 4.0f,  9.5f,  80.0f,  0.300f, 0.800f, 0.995f,      0.1f, 0.75f,  -3.5f,  -5.0f, 160,  200, DEG2SHORT_ANGLE(25) },
 /* RED_SNAPPER      */ { 0.0100f, 6.0f, 11.4f,  90.0f,  0.250f, 0.350f, 0.995f,      0.2f, 0.45f,  -6.0f,  -6.5f, 120,  240, DEG2SHORT_ANGLE(30) },
 /* BARRED_KNIFEJAW  */ { 0.0100f, 5.0f, 10.9f,  95.0f,  0.250f, 0.450f, 0.995f,      0.2f, 0.40f,  -5.0f,  -6.0f, 120,  240, DEG2SHORT_ANGLE(30) },
-/* ARAPAIMA         */ { 0.0120f, 9.3f, 31.5f,  75.0f,  0.050f, 0.100f, 0.97468f,    0.2f, 0.90f, -14.0f, -31.0f, 240,  480, DEG2SHORT_ANGLE(90) }
+/* ARAPAIMA         */ { 0.0120f, 9.3f, 31.5f,  75.0f,  0.050f, 0.100f, 0.97468f,    0.2f, 0.90f, -14.0f, -31.0f, 240,  480, DEG2SHORT_ANGLE(90) },
+#if VERSION >= VER_DELUXE
+/* NEEDLEFISH       */ { 0.0100f, 3.8f,  7.5f,  80.0f,  0.400f, 0.500f, 0.98995f,    0.2f, 0.40f,  -3.5f,  -6.0f, 120,  150, DEG2SHORT_ANGLE(70) },
+/* FLATFISH         */ { 0.0120f, 3.3f,  8.0f,  55.0f,  0.300f, 0.600f, 0.97468f,    0.2f, 0.20f,  -2.0f,  -7.0f, 240,  240, DEG2SHORT_ANGLE(70) },
+/* SQUID            */ { 0.0100f, 4.0f,  8.0f,  80.0f,  0.300f, 0.500f, 0.98995f,    0.3f, 0.40f,  -3.5f,  -7.0f, 180,  240, DEG2SHORT_ANGLE(60) },
+/* OCTOPUS          */ { 0.0130f, 5.0f, 10.0f,  65.0f,  0.200f, 0.300f, 0.97468f,    0.3f, 0.50f,  -4.0f,  -9.0f, 200,  300, DEG2SHORT_ANGLE(50) },
+/* SEAHORSE         */ { 0.0080f, 2.0f,  4.0f,  80.0f,  0.100f, 0.200f, 0.89442998f, 0.2f, 0.10f,  -1.5f,  -3.0f, 120,  360, DEG2SHORT_ANGLE(40) }
+#endif
 };
 
 s16 mfish_group_tbl[aGYO_TYPE_NUM] = {
@@ -375,7 +398,33 @@ s16 mfish_group_tbl[aGYO_TYPE_NUM] = {
 /* RED_SNAPPER      */ mfish_TANK_4, 
 /* BARRED_KNIFEJAW  */ mfish_TANK_4, 
 /* ARAPAIMA         */ mfish_TANK_3,
+#if VERSION >= VER_DELUXE
+/* NEEDLEFISH       */ mfish_TANK_4,
+/* FLATFISH         */ mfish_TANK_1,
+/* SQUID            */ mfish_TANK_4,
+/* OCTOPUS          */ mfish_TANK_1,
+/* SEAHORSE         */ mfish_TANK_3,
+#endif
 };
+
+#if VERSION >= VER_DELUXE
+/* Forward declarations for Deluxe fish species (defined in .c_inc files included later) */
+void mfish_hari_ct(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_hirame_ct(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_ika_ct(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_tako_ct(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_tatu_ct(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_hari_mv(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_hirame_mv(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_ika_mv(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_tako_mv(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_tatu_mv(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_hari_dw(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_hirame_dw(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_ika_dw(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_tako_dw(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+void mfish_tatu_dw(MUSEUM_FISH_PRIVATE_DATA*, GAME*);
+#endif
 
 PRIV_FISH_CONSTRUCTOR mfish_ct[aGYO_TYPE_NUM] = {
 /* CRUCIAN_CARP     */ mfish_afish_ct,
@@ -417,7 +466,14 @@ PRIV_FISH_CONSTRUCTOR mfish_ct[aGYO_TYPE_NUM] = {
 /* SEA_BASS         */ mfish_seafish_ct,
 /* RED_SNAPPER      */ mfish_tai_ct,
 /* BARRED_KNIFEJAW  */ mfish_tai_ct,
-/* ARAPAIMA         */ mfish_big_fish_ct
+/* ARAPAIMA         */ mfish_big_fish_ct,
+#if VERSION >= VER_DELUXE
+/* NEEDLEFISH       */ mfish_hari_ct,
+/* FLATFISH         */ mfish_hirame_ct,
+/* SQUID            */ mfish_ika_ct,
+/* OCTOPUS          */ mfish_tako_ct,
+/* SEAHORSE         */ mfish_tatu_ct
+#endif
 };
 
 PRIV_FISH_MOVE mfish_mv[aGYO_TYPE_NUM] = {
@@ -460,7 +516,14 @@ PRIV_FISH_MOVE mfish_mv[aGYO_TYPE_NUM] = {
 /* SEA_BASS         */ mfish_seafish_mv,
 /* RED_SNAPPER      */ mfish_tai_mv,
 /* BARRED_KNIFEJAW  */ mfish_tai_mv,
-/* ARAPAIMA         */ mfish_big_fish_mv
+/* ARAPAIMA         */ mfish_big_fish_mv,
+#if VERSION >= VER_DELUXE
+/* NEEDLEFISH       */ mfish_hari_mv,
+/* FLATFISH         */ mfish_hirame_mv,
+/* SQUID            */ mfish_ika_mv,
+/* OCTOPUS          */ mfish_tako_mv,
+/* SEAHORSE         */ mfish_tatu_mv
+#endif
 };
 
 
@@ -504,7 +567,14 @@ PRIV_FISH_DRAW mfish_dw[aGYO_TYPE_NUM] = {
 /* SEA_BASS         */ mfish_ani_base_dw,
 /* RED_SNAPPER      */ mfish_tai_dw,
 /* BARRED_KNIFEJAW  */ mfish_tai_dw,
-/* ARAPAIMA         */ mfish_big_fish_dw
+/* ARAPAIMA         */ mfish_big_fish_dw,
+#if VERSION >= VER_DELUXE
+/* NEEDLEFISH       */ mfish_hari_dw,
+/* FLATFISH         */ mfish_hirame_dw,
+/* SQUID            */ mfish_ika_dw,
+/* OCTOPUS          */ mfish_tako_dw,
+/* SEAHORSE         */ mfish_tatu_dw
+#endif
 };
 
 #include "../src/actor/ac_museum_fish_base.c_inc"
@@ -569,6 +639,135 @@ float kusa_start_frame[14] = {
     25.0f, 0.0f, 25.0f, 0.0f, 50.0f, 0.0f, 20.0f, 60.0f, 80.0f, 0.0f, 0.0f, 25.0f, 0.0f, 75.0f
 };
 // clang-format on
+
+#if VERSION >= VER_DELUXE
+/*
+ * Deluxe: Museum_Fish_Kusa_Move - aquatic plant movement with fish proximity response
+ *
+ * Moves all 14 aquatic plants each frame. Plants sway with a base animation,
+ * respond to water current in river tanks (TANK_2), and bend away from nearby fish.
+ */
+void Museum_Fish_Kusa_Move(MUSEUM_FISH_ACTOR* actor, GAME* game) {
+    int j;
+    int i;
+    MUSEUM_FISH_KUSA_DATA* kusa;
+    MUSEUM_FISH_PRIVATE_DATA* prv;
+
+    for (j = 0; j < 14; j++) {
+        f32 fish_push_x;
+        f32 fish_push_z;
+        f32 closest_dist;
+        s16 fish_sway;
+
+        kusa = &actor->prvKusa[j];
+
+        /* Play base skeletal animation */
+        cKF_SkeletonInfo_R_play(&kusa->keyframe);
+
+        /* Tank-specific base behavior */
+        if (kusa_group_tbl[j] == mfish_TANK_2) {
+            /* River tank: constant current pushing plants */
+            add_calc2(&kusa->_540.x, -4.0f, 0.5f, 0.5f);
+            add_calc_short_angle2(&kusa->_538.y, DEG2SHORT_ANGLE(3.5f), CALC_EASE2(0.1f), 22, 4);
+        } else {
+            /* Still tank: gentle damping back to rest */
+            kusa->_540.x *= 0.98f;
+            add_calc_short_angle2(&kusa->_538.y, DEG2SHORT_ANGLE(0), CALC_EASE2(0.1f), 22, 4);
+        }
+        kusa->_540.z *= 0.98f;
+
+        /* Fish proximity response: plants bend away from nearby swimming fish */
+        fish_push_x = 0.0f;
+        fish_push_z = 0.0f;
+        closest_dist = 9999.0f;
+        fish_sway = 0;
+
+        prv = actor->prvFish;
+        for (i = 0; i < aGYO_TYPE_NUM; i++, prv++) {
+            f32 dx;
+            f32 dz;
+            f32 dist;
+
+            if (!(prv->_62E_flags & 1)) {
+                continue;
+            }
+            if (prv->tank != kusa_group_tbl[j]) {
+                continue;
+            }
+
+            dx = kusa_pos[j].x - prv->objchk_pos.x;
+            dz = kusa_pos[j].z - prv->objchk_pos.z;
+            dist = dx * dx + dz * dz;
+
+            if (dist < 3600.0f && dist > 1.0f) {
+                /* Fish within 60 units - apply push force */
+                f32 inv_dist;
+                f32 force;
+
+                inv_dist = 1.0f / fsqrt(dist);
+                force = (3600.0f - dist) * 0.00005f * prv->_5E8;
+
+                fish_push_x += dx * inv_dist * force;
+                fish_push_z += dz * inv_dist * force;
+
+                if (dist < closest_dist) {
+                    closest_dist = dist;
+                    fish_sway = (s16)(force * DEG2SHORT_ANGLE(15));
+                }
+            }
+        }
+
+        /* Apply fish proximity displacement */
+        kusa->_540.x += fish_push_x;
+        kusa->_540.z += fish_push_z;
+
+        /* Clamp displacement to prevent excessive bending */
+        if (kusa->_540.x > 8.0f) {
+            kusa->_540.x = 8.0f;
+        } else if (kusa->_540.x < -8.0f) {
+            kusa->_540.x = -8.0f;
+        }
+        if (kusa->_540.z > 8.0f) {
+            kusa->_540.z = 8.0f;
+        } else if (kusa->_540.z < -8.0f) {
+            kusa->_540.z = -8.0f;
+        }
+
+        /* Add fish-induced sway to rotation */
+        kusa->_538.y += fish_sway;
+
+        /* Player proximity: gentle sway when player is near */
+        if (actor->player_area == kusa_group_tbl[j]) {
+            xyz_t player_pos;
+            f32 pdx;
+            f32 pdz;
+            f32 pdist;
+
+            player_pos = GET_PLAYER_ACTOR_GAME_ACTOR(game)->world.position;
+            pdx = kusa_pos[j].x - player_pos.x;
+            pdz = kusa_pos[j].z - player_pos.z;
+            pdist = pdx * pdx + pdz * pdz;
+
+            if (pdist < 2500.0f && pdist > 1.0f) {
+                /* Player within 50 units */
+                f32 p_inv = 1.0f / fsqrt(pdist);
+                f32 p_force = (2500.0f - pdist) * 0.00002f;
+
+                kusa->_540.x += pdx * p_inv * p_force;
+                kusa->_540.z += pdz * p_inv * p_force;
+                kusa->_538.y += (s16)(p_force * DEG2SHORT_ANGLE(5));
+            }
+        }
+
+        /* Update rotation from accumulated sway */
+        kusa->_538.x += kusa->_538.y;
+        kusa->_538.z += kusa->_538.y >> 1;
+
+        /* Relax rotation back toward zero */
+        add_calc_short_angle2(&kusa->_538.y, DEG2SHORT_ANGLE(0), CALC_EASE2(0.1f), 22, 4);
+    }
+}
+#endif
 
 void Museum_Fish_Actor_ct(ACTOR* actorx, GAME* gamex) {
     MUSEUM_FISH_ACTOR* actor = (MUSEUM_FISH_ACTOR*)actorx;
@@ -1212,4 +1411,44 @@ void mfish_normal_light_set(ACTOR* actor, GAME* game) {
     lights = Global_light_read(&play->global_light, play->game.graph);
     LightsN_list_check(lights, play->global_light.list, &lightPos);
     LightsN_disp(lights, play->game.graph);
+}
+
+/* Deluxe: add flow velocity to fish position */
+static void mfish_pos_move_flow(MUSEUM_FISH_PRIVATE_DATA* prv) {
+    prv->position.x += prv->_5F4;
+    prv->position.y += prv->_5F8;
+    prv->position.z += prv->_5FC;
+}
+
+/* Deluxe: add speed to fish position */
+static void mfish_pos_move(MUSEUM_FISH_PRIVATE_DATA* prv) {
+    prv->position.x += prv->_5E8;
+    prv->position.y += prv->_5EC;
+    prv->position.z += prv->_5F0;
+}
+
+/* Deluxe: set fish speed components */
+static void mfish_set_speed(MUSEUM_FISH_PRIVATE_DATA* prv, f32 sx, f32 sy, f32 sz) {
+    prv->_5E8 = sx;
+    prv->_5EC = sy;
+    prv->_5F0 = sz;
+}
+
+/* Deluxe: calculate speed from current state (stub -- not yet decompiled) */
+static void mfish_calc_speed(MUSEUM_FISH_PRIVATE_DATA* prv) {
+    (void)prv;
+}
+
+/* Deluxe: calculate speed then move fish position */
+static void mfish_pos_moveF(MUSEUM_FISH_PRIVATE_DATA* prv) {
+    mfish_calc_speed(prv);
+    mfish_pos_move(prv);
+}
+
+/* Deluxe: decrement timer and return value */
+static s16 mfish_calc_timer_s(s16* timer) {
+    if (*timer != 0) {
+        *timer -= 1;
+    }
+    return *timer;
 }

@@ -896,3 +896,71 @@ static void aMI_IndoorDmaAgain(void) {
         }
     }
 }
+
+#if VERSION >= VER_DELUXE
+static void aMI_DrawMyFloor8b(ACTOR* actorx, GAME* game) {
+    MY_INDOOR_ACTOR* my_indoor = (MY_INDOOR_ACTOR*)actorx;
+    GRAPH* graph;
+    aMI_bank_c* bank = &my_indoor->banks[my_indoor->floor_bank_idx];
+    u8* data_p = bank->floor_data_p;
+    u8* tex0 = data_p + 0;
+    u8* tex1 = data_p + 1 * (64 * 64);
+    u8* tex2 = data_p + 2 * (64 * 64);
+    u8* tex3 = data_p + 3 * (64 * 64);
+    aMI_disp_wall_floor_c* disp_info = &aMI_size_dsp_table[my_indoor->room_kind].main;
+
+    Global_kankyo_set_room_prim(game);
+
+    if (disp_info->floor_model != NULL) {
+        graph = game->graph;
+
+        _texture_z_light_fog_prim(graph);
+        Matrix_translate(0.0f, 0.0f, 0.0f, MTX_LOAD);
+        Matrix_scale(0.0625f, 0.0625f, 0.0625f, MTX_MULT);
+
+        OPEN_DISP(graph);
+
+        gSPMatrix(NEXT_POLY_OPA_DISP, _Matrix_to_Mtx_new(game->graph), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+
+        gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_8, tex0);
+        gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_9, tex1);
+        gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_A, tex2);
+        gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_B, tex3);
+
+        gSPDisplayList(NEXT_POLY_OPA_DISP, disp_info->floor_model);
+
+        CLOSE_DISP(graph);
+    }
+}
+
+static void aMI_DrawMyWall8b(ACTOR* actorx, GAME* game) {
+    MY_INDOOR_ACTOR* my_indoor = (MY_INDOOR_ACTOR*)actorx;
+    GRAPH* graph;
+    aMI_bank_c* bank = &my_indoor->banks[my_indoor->wall_bank_idx];
+    u8* data_p = bank->wall_data_p;
+    u8* tex0 = data_p + 0;
+    u8* tex1 = data_p + 1 * (64 * 64);
+    aMI_disp_wall_floor_c* disp_info = &aMI_size_dsp_table[my_indoor->room_kind].main;
+
+    Global_kankyo_set_room_prim(game);
+
+    if (disp_info->wall_model != NULL) {
+        graph = game->graph;
+
+        _texture_z_light_fog_prim(graph);
+        Matrix_translate(0.0f, 0.0f, 0.0f, MTX_LOAD);
+        Matrix_scale(0.0625f, 0.0625f, 0.0625f, MTX_MULT);
+
+        OPEN_DISP(graph);
+
+        gSPMatrix(NEXT_POLY_OPA_DISP, _Matrix_to_Mtx_new(game->graph), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+
+        gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_8, tex0);
+        gSPSegment(NEXT_POLY_OPA_DISP, G_MWO_SEGMENT_9, tex1);
+
+        gSPDisplayList(NEXT_POLY_OPA_DISP, disp_info->wall_model);
+
+        CLOSE_DISP(graph);
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

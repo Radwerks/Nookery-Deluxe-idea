@@ -12,6 +12,8 @@ extern "C" {
 #define mTI_MIN_YEAR 1
 #ifdef TARGET_PC
 #define mTI_MAX_YEAR (GAME_YEAR_MAX - GAME_YEAR_MIN - 1)
+#elif VERSION >= VER_DELUXE
+#define mTI_MAX_YEAR 99
 #else
 #define mTI_MAX_YEAR 30
 #endif

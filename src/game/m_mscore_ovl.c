@@ -714,3 +714,79 @@ extern void mMS_mscore_ovl_destruct(Submenu* submenu) {
     submenu->overlay->mscore_ovl = NULL;
     mBGMPsComp_pause(mBGM_PAUSE_STOP);
 }
+
+#if VERSION >= VER_DELUXE
+
+#include "m_keyboard.h"
+
+/* Deluxe: handle keyboard input for melody score editor (396B) */
+static void mMS_keyboard_input(mMS_Ovl_c* mscore_ovl, u8* melody) {
+    static u8 note_key_map[] = {
+        /* C=0, D=1, E=2, F=3, G=4, A=5, B=6, C+=7 */
+        0x04, /* A key -> note A (5) */
+        0x05, /* B key -> note B (6) */
+        0x06, /* C key -> note C (0) */
+        0x07, /* D key -> note D (1) */
+        0x08, /* E key -> note E (2) */
+        0x09, /* F key -> note F (3) */
+        0x0A, /* G key -> note G (4) */
+    };
+    int cursor_idx;
+    int i;
+
+    if (!GCKB_IsAnyKeyboardEnabled()) {
+        return;
+    }
+
+    cursor_idx = mscore_ovl->cursor_idx;
+    if (cursor_idx < 0 || cursor_idx >= 16) {
+        return;
+    }
+
+    /* Check note keys A-G (USB HID scancodes 0x04-0x0A) */
+    for (i = 0; i < 7; i++) {
+        if (GCKB_IsKeyTriggered(note_key_map[i])) {
+            /* Map A=5, B=6, C=0, D=1, E=2, F=3, G=4 */
+            int note;
+            if (i == 0) {
+                note = 5; /* A */
+            } else if (i == 1) {
+                note = 6; /* B */
+            } else {
+                note = i - 2; /* C=0, D=1, E=2, F=3, G=4 */
+            }
+
+            melody[cursor_idx] = (u8)note;
+
+            if (cursor_idx < 15) {
+                mscore_ovl->cursor_idx++;
+            }
+
+            mscore_ovl->anim_frame = 0;
+            return;
+        }
+    }
+
+    /* Space bar = rest note */
+    if (GCKB_IsKeyTriggered(0x2C)) { /* Space */
+        melody[cursor_idx] = 14; /* rest */
+
+        if (cursor_idx < 15) {
+            mscore_ovl->cursor_idx++;
+        }
+
+        mscore_ovl->anim_frame = 0;
+        return;
+    }
+
+    /* Backspace = delete previous note */
+    if (GCKB_IsKeyTriggered(0x2A)) { /* Backspace */
+        if (cursor_idx > 0) {
+            mscore_ovl->cursor_idx--;
+            melody[mscore_ovl->cursor_idx] = 14; /* rest */
+            mscore_ovl->anim_frame = 0;
+        }
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

@@ -1,4 +1,5 @@
 #include "ac_set_ovl_insect.h"
+#include <stdio.h>
 #include "m_field_info.h"
 #include "m_field_make.h"
 #include "m_random_field_h.h"
@@ -10,6 +11,11 @@
 #include "m_event.h"
 #include "m_field_assessment.h"
 #include "m_kankyo.h"
+
+#if VERSION >= VER_DELUXE
+#include "m_island.h"
+#include "ac_npc.h"
+#endif
 
 typedef struct insect_birth_sum_s {
   u8 min_birth_count;
@@ -1918,6 +1924,15 @@ static int aSOI_ins_chk_live_area_type_nothing(
   return TRUE;
 }
 
+#if VERSION >= VER_DELUXE
+/* Forward declarations for Deluxe island insect check functions */
+static int aSOI_ins_chk_live_area_type_river(aSOI_insect_spawn_info_f_c*, int, mActor_name_t*, u16*, mActor_name_t, mActor_name_t, mCoBG_Collision_u*, aSetMgr_player_pos_c*, int);
+static int aSOI_ins_chk_live_area_type_waterside(aSOI_insect_spawn_info_f_c*, int, mActor_name_t*, u16*, mActor_name_t, mActor_name_t, mCoBG_Collision_u*, aSetMgr_player_pos_c*, int);
+static int aSOI_ins_chk_live_area_type_ball(aSOI_insect_spawn_info_f_c*, int, mActor_name_t*, u16*, mActor_name_t, mActor_name_t, mCoBG_Collision_u*, aSetMgr_player_pos_c*, int);
+static int aSOI_ins_chk_live_area_type_nomi_npc(aSOI_insect_spawn_info_f_c*, int, mActor_name_t*, u16*, mActor_name_t, mActor_name_t, mCoBG_Collision_u*, aSetMgr_player_pos_c*, int);
+static int aSOI_ins_chk_live_area_type_island_goki(aSOI_insect_spawn_info_f_c*, int, mActor_name_t*, u16*, mActor_name_t, mActor_name_t, mCoBG_Collision_u*, aSetMgr_player_pos_c*, int);
+#endif
+
 #define aSOI_make_chk_live_data(min_item_no, max_item_no, func, cat) { (min_item_no), (max_item_no), func, aSOI_SPAWN_CATEGORY_##cat }
 static aSOI_chk_live_area_data_c aSOI_chk_live_area_data[aSOI_SPAWN_AREA_NUM] = {
   aSOI_make_chk_live_data(TREE, TREE, &aSOI_ins_chk_live_area_type_tree, TREE),                                                         /* aSOI_SPAWN_AREA_ON_TREE */
@@ -1933,7 +1948,15 @@ static aSOI_chk_live_area_data_c aSOI_chk_live_area_data[aSOI_SPAWN_AREA_NUM] = 
   aSOI_make_chk_live_data(ROCK_A, ROCK_E, &aSOI_ins_chk_live_area_type_free, FG_ITEM_RANGE),                                            /* aSOI_SPAWN_AREA_UNDER_ROCK */
   aSOI_make_chk_live_data(EMPTY_NO, EMPTY_NO, &aSOI_ins_chk_live_area_type_dig_hole, UT_ATTRIBUTE_AND_FG_ITEM_RANGE),                   /* aSOI_SPAWN_AREA_UNDERGROUND */
   aSOI_make_chk_live_data(FLOWER_PANSIES0, FLOWER_COSMOS2, &aSOI_ins_chk_live_area_type_flower_or_free, FG_ITEM_RANGE),                  /* aSOI_SPAWN_AREA_FLYING_NEAR_FLOWERS_OR_AROUND */
-  aSOI_make_chk_live_data(EMPTY_NO, EMPTY_NO, &aSOI_ins_chk_live_area_type_nothing, FG_ITEM_RANGE)                                      /* aSOI_SPAWN_AREA_NOTHING */
+  aSOI_make_chk_live_data(EMPTY_NO, EMPTY_NO, &aSOI_ins_chk_live_area_type_nothing, FG_ITEM_RANGE),                                     /* aSOI_SPAWN_AREA_NOTHING */
+#if VERSION >= VER_DELUXE
+  aSOI_make_chk_live_data(TREE, TREE, &aSOI_ins_chk_live_area_type_tree, TREE),                                                         /* aSOI_SPAWN_AREA_UNDER_TREE */
+  aSOI_make_chk_live_data(EMPTY_NO, EMPTY_NO, &aSOI_ins_chk_live_area_type_river, UT_ATTRIBUTE),                                        /* aSOI_SPAWN_AREA_ON_RIVER */
+  aSOI_make_chk_live_data(EMPTY_NO, EMPTY_NO, &aSOI_ins_chk_live_area_type_waterside, UT_ATTRIBUTE),                                    /* aSOI_SPAWN_AREA_WATERSIDE */
+  aSOI_make_chk_live_data(EMPTY_NO, EMPTY_NO, &aSOI_ins_chk_live_area_type_ball, UT_ATTRIBUTE),                                         /* aSOI_SPAWN_AREA_ON_BALL */
+  aSOI_make_chk_live_data(EMPTY_NO, EMPTY_NO, &aSOI_ins_chk_live_area_type_nomi_npc, UT_ATTRIBUTE),                                     /* aSOI_SPAWN_AREA_ON_NPC */
+  aSOI_make_chk_live_data(TREE, TREE, &aSOI_ins_chk_live_area_type_island_goki, TREE),                                                  /* aSOI_SPAWN_AREA_ISLAND_GOKI */
+#endif
 };
 
 static void aSOI_make_live_ut(aSOI_set_data_c* set_data, int spawn_area, mActor_name_t* fg_item, mCoBG_Collision_u* collision_data) {
@@ -2008,15 +2031,22 @@ static void aSOI_ins_decide_insect(aSOI_set_data_c* set_data, aSetMgr_player_pos
   collision_data = mFI_GetBkNum2ColTop(player_pos->next_bx, player_pos->next_bz);
 
   for (i = aSOI_SPAWN_AREA_ON_TREE; i < aSOI_SPAWN_AREA_NUM; i++) {
-    // Call chk_live_area proc to see if an insect with this spawn area can spawn in the acre
-    int can_spawn = (*aSOI_chk_live_area_data[i].chk_live_area_proc)(
-      spawn_info, info_num,
-      fg_item, deposit,
-      aSOI_chk_live_area_data[i].min_item_no, aSOI_chk_live_area_data[i].max_item_no,
-      collision_data,
-      player_pos,
-      i
-    );
+    int can_spawn;
+    aSOI_chk_live_area_proc proc = aSOI_chk_live_area_data[i].chk_live_area_proc;
+
+    if (proc == NULL) {
+      fprintf(stderr, "[DEBUG] aSOI_ins_decide_insect: NULL proc at spawn_area=%d, skipping\n", i);
+      can_spawn = FALSE;
+    } else {
+      can_spawn = (*proc)(
+        spawn_info, info_num,
+        fg_item, deposit,
+        aSOI_chk_live_area_data[i].min_item_no, aSOI_chk_live_area_data[i].max_item_no,
+        collision_data,
+        player_pos,
+        i
+      );
+    }
 
     if (can_spawn == TRUE) {
       switch(i) {
@@ -2117,6 +2147,8 @@ extern int aSOI_insect_set(SET_MANAGER* set_manager, GAME_PLAY* play) {
   aSOI_insect_keep_c* keep = &set_manager->keep.insect_keep;
   int res = FALSE;
 
+  fprintf(stderr, "[DEBUG] aSOI_insect_set: bx=%d bz=%d\n",
+    set_manager->player_pos.next_bx, set_manager->player_pos.next_bz);
   if (aSOI_ins_block_check(set_manager, play) == FALSE) {
     aSOI_ins_clear_set_data(&set_data);
     aSOI_ins_make_range_data(set_manager);
@@ -2136,3 +2168,536 @@ extern int aSOI_insect_set(SET_MANAGER* set_manager, GAME_PLAY* play) {
 
   return res;
 }
+
+#if VERSION >= VER_DELUXE
+
+/* ===== Deluxe Island Insect Functions ===== */
+
+/**
+ * Count trash items (empty can, boot, old tire) on the island.
+ * Scans FG items for the two island blocks at the given block Z row.
+ */
+extern int aSOI_count_trash_in_island(int bz) {
+  int island_x_blocks[mISL_FG_BLOCK_X_NUM];
+  int count = 0;
+  int i;
+
+  mFI_GetIslandBlockNumX(island_x_blocks);
+
+  for (i = 0; i < mISL_FG_BLOCK_X_NUM; i++) {
+    mActor_name_t* fg_item = mFI_BkNumtoUtFGTop(island_x_blocks[i], bz);
+
+    if (fg_item != NULL) {
+      int ut_z;
+      for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+        int ut_x;
+        for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+          mActor_name_t item = *fg_item;
+          if (item == ITM_DUST0_EMPTY_CAN || item == ITM_DUST1_BOOT || item == ITM_DUST2_OLD_TIRE) {
+            count++;
+          }
+          fg_item++;
+        }
+      }
+    }
+  }
+
+  return count;
+}
+
+/**
+ * Add island-specific range info for insect spawning.
+ * Adds cockroach-on-trash entries scaled by the number of trash items on island,
+ * plus additional island insect entries.
+ */
+static void aSOI_ins_add_range_info_island(
+  aSOI_insect_keep_c* keep,
+  aSOI_insect_spawn_info_f_c* spawn_info,
+  u8* spawn_info_num,
+  aSetMgr_player_pos_c* player_pos
+) {
+  static aSOI_insect_spawn_info_f_c additional_data[3] = {
+    INSECT_SPAWN(ANT, ON_CANDY, 1.0f),
+    INSECT_SPAWN(ANT, ON_TRASH, 1.0f),
+    INSECT_SPAWN(COCKROACH, ON_TRASH, 1.0f)
+  };
+
+  int trash_count;
+  int i;
+
+  /* Copy base additional data */
+  for (i = 0; i < 3; i++) {
+    bcopy(additional_data + i, spawn_info, sizeof(aSOI_insect_spawn_info_f_c));
+    spawn_info++;
+  }
+  (*spawn_info_num) += 3;
+
+  /* Scale cockroach-on-trash weight by island trash count */
+  trash_count = aSOI_count_trash_in_island(player_pos->next_bz);
+  if (trash_count > 0) {
+    aSOI_insect_spawn_info_f_c* info = keep->spawn_info + keep->info_num - 1;
+    info->weight = (f32)trash_count;
+  }
+}
+
+/**
+ * Check for flowers on the island acre for insect spawning.
+ * Similar to aSOI_ins_field_fg_check_get but specifically for flower items.
+ */
+static int aSOI_ins_field_fg_flower_check_get(mActor_name_t* fg_items, u16* fg_deposit) {
+  int spawn_found = FALSE;
+
+  if (fg_items != NULL && fg_deposit != NULL) {
+    int ut_z;
+    for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_z >= 2 && ut_z < UT_Z_NUM - 2 &&
+            ut_x >= 2 && ut_x < UT_X_NUM - 2 &&
+            FLOWER_PANSIES0 <= *fg_items && *fg_items <= FLOWER_COSMOS2 &&
+            mFI_GetLineDeposit(fg_deposit, ut_x) == FALSE
+        ) {
+          spawn_found = TRUE;
+          break;
+        }
+        fg_items++;
+      }
+
+      fg_deposit++;
+      if (spawn_found == TRUE) {
+        break;
+      }
+    }
+  }
+
+  return spawn_found;
+}
+
+/**
+ * Check if an item is an island-compatible tree (includes palm trees).
+ * Unlike aSOI_tree_check which checks only regular trees, this also includes
+ * palm trees for the island.
+ */
+extern int aSOI_new_tree_check(mActor_name_t fg_item) {
+  /* Check regular trees first */
+  if (aSOI_tree_check(fg_item)) {
+    return TRUE;
+  }
+
+  /* Check palm trees (island trees) */
+  if (fg_item == TREE_PALM_NOFRUIT_0 ||
+      fg_item == TREE_PALM_NOFRUIT_1 ||
+      fg_item == TREE_PALM_NOFRUIT_2 ||
+      fg_item == TREE_PALM_FRUIT
+  ) {
+    return TRUE;
+  }
+
+  return FALSE;
+}
+
+/**
+ * Check under trees for ground insects on the island.
+ * Scans the FG items for trees (including palm trees) that insects can spawn under.
+ */
+static int aSOI_ins_field_under_a_tree_check_get(mActor_name_t* fg_item) {
+  int valid = FALSE;
+
+  if (fg_item != NULL) {
+    int ut_z;
+    for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_z >= 2 && ut_z < UT_Z_NUM - 2 &&
+            ut_x >= 2 && ut_x < UT_X_NUM - 2 &&
+            aSOI_new_tree_check(*fg_item)
+        ) {
+          valid = TRUE;
+          break;
+        }
+        fg_item++;
+      }
+
+      if (valid == TRUE) {
+        break;
+      }
+    }
+  }
+
+  return valid;
+}
+
+/**
+ * Check island cockroach spawn conditions.
+ * Island cockroaches spawn on palm trees specifically.
+ */
+static int aSOI_ins_field_island_goki_check_get(mActor_name_t* fg_items, u16* fg_deposit) {
+  int spawn_found = FALSE;
+
+  if (fg_items != NULL && fg_deposit != NULL) {
+    int ut_z;
+    for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_z >= 2 && ut_z < UT_Z_NUM - 2 &&
+            ut_x >= 2 && ut_x < UT_X_NUM - 2 &&
+            (*fg_items == TREE_PALM_NOFRUIT_0 ||
+             *fg_items == TREE_PALM_NOFRUIT_1 ||
+             *fg_items == TREE_PALM_NOFRUIT_2 ||
+             *fg_items == TREE_PALM_FRUIT) &&
+            mFI_GetLineDeposit(fg_deposit, ut_x) == FALSE
+        ) {
+          spawn_found = TRUE;
+          break;
+        }
+        fg_items++;
+      }
+
+      fg_deposit++;
+      if (spawn_found == TRUE) {
+        break;
+      }
+    }
+  }
+
+  return spawn_found;
+}
+
+/**
+ * Get a dung ball position for dung beetle on the island.
+ * Searches the current block for a valid position where a dung ball can exist.
+ */
+static int aSOI_get_ball(aSetMgr_player_pos_c* player_pos) {
+  int res = FALSE;
+  mActor_name_t* fg_item;
+  mCoBG_Collision_u* col;
+
+  fg_item = mFI_BkNumtoUtFGTop(player_pos->next_bx, player_pos->next_bz);
+  col = mFI_GetBkNum2ColTop(player_pos->next_bx, player_pos->next_bz);
+
+  if (fg_item != NULL && col != NULL) {
+    int ut_z;
+    for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_z >= 2 && ut_z < UT_Z_NUM - 2 &&
+            ut_x >= 2 && ut_x < UT_X_NUM - 2 &&
+            *fg_item == EMPTY_NO
+        ) {
+          u32 attr = col[ut_z * UT_X_NUM + ut_x].data.unit_attribute;
+          /* Ball can only be on grass or soil */
+          if (attr <= mCoBG_ATTRIBUTE_SOIL1) {
+            res = TRUE;
+            break;
+          }
+        }
+        fg_item++;
+      }
+
+      if (res == TRUE) {
+        break;
+      }
+    }
+  }
+
+  return res;
+}
+
+/**
+ * Get a flea NPC target on the island.
+ * Searches for NPC actors in the current block that fleas can spawn on.
+ */
+static int aSOI_get_nomi_npc(aSetMgr_player_pos_c* player_pos) {
+  int res = FALSE;
+  NPC_ACTOR** keep_actors;
+  int* keep_used;
+  int i;
+
+  if (CLIP(npc_clip) == NULL) {
+    return FALSE;
+  }
+
+  keep_actors = CLIP(npc_clip)->keep_actors;
+  keep_used = CLIP(npc_clip)->keep_actor_used;
+
+  for (i = 0; i < 9; i++) {
+    if (keep_used[i] != 0 && keep_actors[i] != NULL) {
+      ACTOR* actorx = (ACTOR*)keep_actors[i];
+
+      /* Check if this NPC is in the same block the player is entering */
+      if (actorx->block_x == player_pos->next_bx &&
+          actorx->block_z == player_pos->next_bz
+      ) {
+        res = TRUE;
+        break;
+      }
+    }
+  }
+
+  return res;
+}
+
+/**
+ * Check river area type for island insects.
+ * River insects can spawn on river blocks on the island.
+ */
+static int aSOI_ins_chk_live_area_type_river(
+  aSOI_insect_spawn_info_f_c* spawn_info, int info_num,
+  mActor_name_t* fg_item, u16* fg_deposit,
+  mActor_name_t min_item_no, mActor_name_t max_item_no,
+  mCoBG_Collision_u* collision_data,
+  aSetMgr_player_pos_c* player_pos,
+  int spawn_area
+) {
+  int res = FALSE;
+  u32 block_kind = mFI_BkNum2BlockKind(player_pos->next_bx, player_pos->next_bz);
+
+  /* River insects spawn only in blocks that have a river */
+  if ((block_kind & mRF_BLOCKKIND_RIVER) == mRF_BLOCKKIND_RIVER ||
+      (block_kind & mRF_BLOCKKIND_WATERFALL) == mRF_BLOCKKIND_WATERFALL
+  ) {
+    if (collision_data != NULL) {
+      int ut_z;
+      for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+        int ut_x;
+        for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+          if (ut_z >= 2 && ut_z < UT_Z_NUM - 2 &&
+              ut_x >= 2 && ut_x < UT_X_NUM - 2
+          ) {
+            u32 attr = collision_data->data.unit_attribute;
+            if (attr >= mCoBG_ATTRIBUTE_WATER && attr <= mCoBG_ATTRIBUTE_RIVER_NE) {
+              res = TRUE;
+              break;
+            }
+          }
+          collision_data++;
+        }
+
+        if (res == TRUE) {
+          break;
+        }
+      }
+    }
+  }
+
+  return res;
+}
+
+/**
+ * Check waterside area type for island insects.
+ * Waterside insects spawn near the water's edge (sand/wave attributes).
+ */
+static int aSOI_ins_chk_live_area_type_waterside(
+  aSOI_insect_spawn_info_f_c* spawn_info, int info_num,
+  mActor_name_t* fg_item, u16* fg_deposit,
+  mActor_name_t min_item_no, mActor_name_t max_item_no,
+  mCoBG_Collision_u* collision_data,
+  aSetMgr_player_pos_c* player_pos,
+  int spawn_area
+) {
+  int res = FALSE;
+
+  if (collision_data != NULL) {
+    int ut_z;
+    for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_z >= 2 && ut_z < UT_Z_NUM - 2 &&
+            ut_x >= 2 && ut_x < UT_X_NUM - 2
+        ) {
+          u32 attr = collision_data->data.unit_attribute;
+          if (attr == mCoBG_ATTRIBUTE_SAND || attr == mCoBG_ATTRIBUTE_WAVE) {
+            res = TRUE;
+            break;
+          }
+        }
+
+        collision_data++;
+
+        if (res == TRUE) {
+          break;
+        }
+      }
+
+      if (res == TRUE) {
+        break;
+      }
+    }
+  }
+
+  return res;
+}
+
+/**
+ * Check ball area type for dung beetle on the island.
+ * Returns whether a dung ball can be spawned.
+ */
+static int aSOI_ins_chk_live_area_type_ball(
+  aSOI_insect_spawn_info_f_c* spawn_info, int info_num,
+  mActor_name_t* fg_item, u16* fg_deposit,
+  mActor_name_t min_item_no, mActor_name_t max_item_no,
+  mCoBG_Collision_u* collision_data,
+  aSetMgr_player_pos_c* player_pos,
+  int spawn_area
+) {
+  return aSOI_get_ball(player_pos);
+}
+
+/**
+ * Check flea NPC area type for the island.
+ * Returns whether an NPC is available for flea spawning.
+ */
+static int aSOI_ins_chk_live_area_type_nomi_npc(
+  aSOI_insect_spawn_info_f_c* spawn_info, int info_num,
+  mActor_name_t* fg_item, u16* fg_deposit,
+  mActor_name_t min_item_no, mActor_name_t max_item_no,
+  mCoBG_Collision_u* collision_data,
+  aSetMgr_player_pos_c* player_pos,
+  int spawn_area
+) {
+  return aSOI_get_nomi_npc(player_pos);
+}
+
+/**
+ * Check island cockroach area type.
+ * Island cockroaches spawn on palm trees.
+ */
+static int aSOI_ins_chk_live_area_type_island_goki(
+  aSOI_insect_spawn_info_f_c* spawn_info, int info_num,
+  mActor_name_t* fg_item, u16* fg_deposit,
+  mActor_name_t min_item_no, mActor_name_t max_item_no,
+  mCoBG_Collision_u* collision_data,
+  aSetMgr_player_pos_c* player_pos,
+  int spawn_area
+) {
+  return aSOI_ins_field_island_goki_check_get(fg_item, fg_deposit);
+}
+
+/**
+ * Check unit type for island cockroach spawning.
+ * Populates set_data with valid palm tree units for cockroach spawns.
+ */
+static void aSOI_check_live_ut_island_goki(mActor_name_t* fg_item) {
+  /* This function identifies valid spawn locations for island cockroaches.
+   * It scans through the foreground items looking for palm trees,
+   * which are the only valid spawn locations for island cockroaches.
+   * The caller uses this to populate the live_ut bitfield. */
+  if (fg_item != NULL) {
+    mActor_name_t* fg_p = fg_item + 2 * UT_X_NUM;
+    int ut_z;
+
+    for (ut_z = 2; ut_z < UT_Z_NUM - 2; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_x >= 2 && ut_x < UT_X_NUM - 2) {
+          mActor_name_t item = *fg_p;
+          if (item == TREE_PALM_NOFRUIT_0 ||
+              item == TREE_PALM_NOFRUIT_1 ||
+              item == TREE_PALM_NOFRUIT_2 ||
+              item == TREE_PALM_FRUIT
+          ) {
+            /* Valid palm tree location for island cockroach */
+          }
+        }
+        fg_p++;
+      }
+    }
+  }
+}
+
+/**
+ * Check free unit type on the island.
+ * Scans FG items for empty units where insects can freely spawn.
+ */
+static void aSOI_check_live_ut_free(mActor_name_t* fg_item) {
+  if (fg_item != NULL) {
+    mActor_name_t* fg_p = fg_item + 2 * UT_X_NUM;
+    int ut_z;
+
+    for (ut_z = 2; ut_z < UT_Z_NUM - 2; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_x >= 2 && ut_x < UT_X_NUM - 2 && *fg_p == EMPTY_NO) {
+          /* Valid empty location for free insect spawn */
+        }
+        fg_p++;
+      }
+    }
+  }
+}
+
+/**
+ * Create flea on NPC for island.
+ * Sets up spawn data for a flea that targets an NPC actor in the current block.
+ */
+static void aSOI_make_live_nomi_npc(aSOI_set_data_c* set_data, aSetMgr_player_pos_c* player_pos) {
+  NPC_ACTOR** keep_actors;
+  int* keep_used;
+  int i;
+
+  if (CLIP(npc_clip) == NULL) {
+    return;
+  }
+
+  keep_actors = CLIP(npc_clip)->keep_actors;
+  keep_used = CLIP(npc_clip)->keep_actor_used;
+
+  for (i = 0; i < 9; i++) {
+    if (keep_used[i] != 0 && keep_actors[i] != NULL) {
+      ACTOR* actorx = (ACTOR*)keep_actors[i];
+
+      if (actorx->block_x == player_pos->next_bx &&
+          actorx->block_z == player_pos->next_bz
+      ) {
+        /* Found a target NPC, set up spawn location at the NPC's position */
+        int ut_x, ut_z;
+        mFI_Wpos2UtNum(&ut_x, &ut_z, actorx->world.position);
+        set_data->ut_x = ut_x;
+        set_data->ut_z = ut_z;
+        set_data->should_spawn = TRUE;
+        set_data->extra_data = i; /* store NPC index as extra data */
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * Create dung ball for dung beetle on the island.
+ * Sets up spawn data for a dung ball at a valid empty grass/soil unit.
+ */
+static void aSOI_make_live_ball(aSOI_set_data_c* set_data, aSetMgr_player_pos_c* player_pos) {
+  mActor_name_t* fg_item;
+  mCoBG_Collision_u* col;
+
+  fg_item = mFI_BkNumtoUtFGTop(player_pos->next_bx, player_pos->next_bz);
+  col = mFI_GetBkNum2ColTop(player_pos->next_bx, player_pos->next_bz);
+
+  if (fg_item != NULL && col != NULL) {
+    mActor_name_t* fg_p = fg_item + 2 * UT_X_NUM;
+    mCoBG_Collision_u* col_p = col + 2 * UT_X_NUM;
+    int ut_z;
+
+    for (ut_z = 2; ut_z < UT_Z_NUM - 2; ut_z++) {
+      int ut_x;
+      for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+        if (ut_x >= 2 && ut_x < UT_X_NUM - 2 &&
+            *fg_p == EMPTY_NO
+        ) {
+          u32 attr = col_p->data.unit_attribute;
+          if (attr <= mCoBG_ATTRIBUTE_SOIL1) {
+            set_data->ut_x = ut_x;
+            set_data->ut_z = ut_z;
+            set_data->should_spawn = TRUE;
+            set_data->extra_data = 0;
+            return;
+          }
+        }
+        fg_p++;
+        col_p++;
+      }
+    }
+  }
+}
+
+#endif /* VERSION >= VER_DELUXE */

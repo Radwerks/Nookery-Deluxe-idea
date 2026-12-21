@@ -355,6 +355,38 @@ extern void mAGrw_ChangeTree2Cedar() {
   }
 }
 
+#if VERSION >= VER_DELUXE
+extern void mAGrw_RepairErrorDeposit(void) {
+    mFM_fg_c* fg_block = Save_Get(fg[0]);
+    int block_z;
+    int block_x;
+
+    for (block_z = 0; block_z < FG_BLOCK_Z_NUM; block_z++) {
+        for (block_x = 0; block_x < FG_BLOCK_X_NUM; block_x++) {
+            mActor_name_t* items = fg_block->items[0];
+            u16* deposit_p = mFI_GetDepositP(block_x + 1, block_z + 1);
+            int ut_z;
+
+            if (deposit_p != NULL) {
+                for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+                    int ut_x;
+                    for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+                        if (mFI_GetBlockDeposit(deposit_p, ut_x, ut_z) == TRUE) {
+                            mActor_name_t item = items[ut_z * UT_X_NUM + ut_x];
+                            if (item == EMPTY_NO) {
+                                mFI_BlockDepositOFF(deposit_p, ut_x, ut_z);
+                            }
+                        }
+                    }
+                }
+            }
+
+            fg_block++;
+        }
+    }
+}
+#endif /* VERSION >= VER_DELUXE */
+
 extern void mAGrw_ChangeCedar2Tree() {
   mFM_fg_c* fg_block = Save_Get(fg[1]);
   xyz_t wpos = { 0.0f, 0.0f, 0.0f };

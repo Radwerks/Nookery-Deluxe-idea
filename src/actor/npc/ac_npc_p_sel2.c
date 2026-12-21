@@ -189,3 +189,101 @@ static void aNPS2_actor_draw(ACTOR* actorx, GAME* game) {
 
 #include "../src/actor/npc/ac_npc_p_sel2_schedule.c_inc"
 #include "../src/actor/npc/ac_npc_p_sel2_talk.c_inc"
+
+#if VERSION >= VER_DELUXE
+extern int aNPS2_setup_widescreen_option(void) {
+    int order = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 9);
+    int res = FALSE;
+
+    if (order != 0) {
+        int idx = 0;
+
+        switch (mChoice_GET_CHOSENUM()) {
+            case mChoice_CHOICE0:
+                idx = 0;
+                break;
+            case mChoice_CHOICE1:
+                idx = 1;
+                break;
+            case mChoice_CHOICE2:
+                idx = 2;
+                break;
+        }
+
+        Save_Get(config).unused = idx;
+        mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 9, 0);
+        res = TRUE;
+    }
+
+    return res;
+}
+
+extern int aNPS2_setup_camera_option(void) {
+    int order = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 9);
+    int res = FALSE;
+
+    if (order != 0) {
+        int idx = 0;
+
+        switch (mChoice_GET_CHOSENUM()) {
+            case mChoice_CHOICE0:
+                idx = 0;
+                break;
+            case mChoice_CHOICE1:
+                idx = 1;
+                break;
+            case mChoice_CHOICE2:
+                idx = 2;
+                break;
+        }
+
+        Save_Get(config).unused = idx;
+        mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 9, 0);
+        res = TRUE;
+    }
+
+    return res;
+}
+
+extern int aNPS2_set_banti_type_option(void) {
+    int order = mDemo_Get_OrderValue(mDemo_ORDER_NPC0, 9);
+    int res = FALSE;
+
+    if (order != 0) {
+        int idx = 0;
+
+        switch (mChoice_GET_CHOSENUM()) {
+            case mChoice_CHOICE0:
+                idx = 0;
+                break;
+            case mChoice_CHOICE1:
+                idx = 1;
+                break;
+        }
+
+        Save_Get(config).unused = idx;
+        mDemo_Set_OrderValue(mDemo_ORDER_NPC0, 9, 0);
+        res = TRUE;
+    }
+
+    return res;
+}
+
+extern void aNPS2_setup_widescreen(NPC_P_SEL2_ACTOR* p_sel2, GAME_PLAY* play) {
+    if (aNPS2_setup_widescreen_option() == TRUE) {
+        aNPS2_change_talk_proc(p_sel2, play, aNPS2_TALK_SETUP_SOUND);
+    }
+}
+
+extern void aNPS2_setup_camera(NPC_P_SEL2_ACTOR* p_sel2, GAME_PLAY* play) {
+    if (aNPS2_setup_camera_option() == TRUE) {
+        aNPS2_change_talk_proc(p_sel2, play, aNPS2_TALK_SETUP_SOUND);
+    }
+}
+
+extern void aNPS2_set_banti_type(NPC_P_SEL2_ACTOR* p_sel2, GAME_PLAY* play) {
+    if (aNPS2_set_banti_type_option() == TRUE) {
+        aNPS2_change_talk_proc(p_sel2, play, aNPS2_TALK_WHATS_HAPPEN);
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

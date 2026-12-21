@@ -75,6 +75,13 @@ enum fish_type {
     aGYO_TYPE_RED_SNAPPER,
     aGYO_TYPE_BARRED_KNIFEJAW,
     aGYO_TYPE_ARAPAIMA,
+#if VERSION >= VER_DELUXE
+    aGYO_TYPE_NEEDLEFISH,  /* Deluxe: hari (porcupinefish) */
+    aGYO_TYPE_FLATFISH,    /* Deluxe: hirame */
+    aGYO_TYPE_SQUID,       /* Deluxe: ika */
+    aGYO_TYPE_OCTOPUS,     /* Deluxe: tako */
+    aGYO_TYPE_SEAHORSE,    /* Deluxe: tatu */
+#endif
 
     aGYO_TYPE_NUM,
 

@@ -30,7 +30,10 @@ static lbRTC_day_t l_contest_limit[mQst_CONTEST_KIND_NUM] = {
     3, // mQst_CONTEST_KIND_FLOWER
     3, // mQst_CONTEST_KIND_FISH
     3, // mQst_CONTEST_KIND_INSECT
-    2  // mQst_CONTEST_KIND_LETTER
+    2, // mQst_CONTEST_KIND_LETTER
+#if VERSION >= VER_DELUXE
+    3  // mQst_CONTEST_KIND_SICK
+#endif
 };
 
 static lbRTC_day_t l_contest_fin_limit[mQst_CONTEST_KIND_NUM] = {
@@ -40,7 +43,10 @@ static lbRTC_day_t l_contest_fin_limit[mQst_CONTEST_KIND_NUM] = {
     3, // mQst_CONTEST_KIND_FLOWER
     3, // mQst_CONTEST_KIND_FISH
     3, // mQst_CONTEST_KIND_INSECT
-    2  // mQst_CONTEST_KIND_LETTER
+    2, // mQst_CONTEST_KIND_LETTER
+#if VERSION >= VER_DELUXE
+    3  // mQst_CONTEST_KIND_SICK
+#endif
 };
 
 static lbRTC_day_t* l_limit_table[mQst_QUEST_TYPE_NUM] = { l_delivery_limit, l_errand_limit, l_contest_limit };
@@ -1082,4 +1088,15 @@ extern void mQst_PrintQuestInfo(gfxprint_t* gfxprint) {
             gfxprint_printf(gfxprint, "*");
         }
     }
+}
+
+/* Deluxe: get the number of days to add for a contest type */
+extern int mQst_GetContestAddDay(int contest_type) {
+    static u8 contest_add_day_table[] = { 3, 3, 3, 3, 3, 3, 3, 3, 3 };
+
+    if (contest_type >= 9) {
+        return 0;
+    }
+
+    return contest_add_day_table[contest_type];
 }

@@ -126,7 +126,13 @@ static void eSuisou_Awa_dw(eEC_Effect_c* effect, GAME* game) {
     s16 scale_angle = effect->effect_specific[2];
 
     Game_play_Projection_Trans(play, &effect->position, &screen_pos);
-    if (0.0f < screen_pos.x && screen_pos.x < SCREEN_WIDTH && 0.0f < screen_pos.y && screen_pos.y < SCREEN_HEIGHT) {
+    if (0.0f < screen_pos.x &&
+#if VERSION >= VER_DELUXE
+        screen_pos.x < EFFECTIVE_SCREEN_WIDTH &&
+#else
+        screen_pos.x < SCREEN_WIDTH &&
+#endif
+        0.0f < screen_pos.y && screen_pos.y < SCREEN_HEIGHT) {
         OPEN_DISP(game->graph);
 
         pos = effect->position;

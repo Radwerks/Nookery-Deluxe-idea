@@ -2288,6 +2288,93 @@ static void aQMgr_talk_normal_summercamp(QUEST_MANAGER_ACTOR* manager) {
     l_normal_info.free_idx = aQMgr_get_free_possession_idx(manager->give_item);
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: friendship-based message selection (336B) */
+static int aQMgr_decide_msg_normal_3_friendship(QUEST_MANAGER_ACTOR* manager, int looks) {
+    Anmmem_c* memory = *manager->memory;
+    int friendship;
+    int base_msg;
+    int msg_count;
+    int ret_msg;
+
+    if (memory == NULL) {
+        return aQMgr_decide_msg_normal_3_normal(manager, looks);
+    }
+
+    friendship = mNpc_GetFriendship(memory);
+
+    if (friendship >= 200) {
+        msg_count = 5;
+    } else if (friendship >= 100) {
+        msg_count = 3;
+    } else {
+        msg_count = 2;
+    }
+
+    base_msg = l_normal3_normal[looks];
+    ret_msg = base_msg + mQst_GetRandom(msg_count);
+
+    return ret_msg;
+}
+
+/* Deluxe: kamakura (igloo) availability message (204B) */
+static int aQMgr_decide_msg_no_kamakura(QUEST_MANAGER_ACTOR* manager, int looks) {
+    int ret_msg;
+
+    if (looks >= mNpc_LOOKS_NUM || looks < 0) {
+        looks = 0;
+    }
+
+    ret_msg = l_normal3_normal[looks] + mQst_GetRandom(5);
+
+    return ret_msg;
+}
+
+/* Deluxe: trade decision 22 — pay-only trade (same as island variant) */
+static void aQMgr_order_decide_trade_22_normal(Animal_c* animal) {
+    aQMgr_order_decide_trade_common_pay(100, 3000, TRUE);
+}
+
+/* Deluxe: random string selection avoiding old ones (220B) */
+static int aQMgr_set_random_string_avoid_old(int* last_str, u8* str, u8* last_str_tbl, int max_str) {
+    int idx;
+    int skip = -1;
+
+    if (last_str_tbl != NULL && *last_str_tbl < (u8)max_str) {
+        skip = *last_str_tbl;
+    }
+
+    idx = RANDOM(max_str);
+    if (skip >= 0 && idx == skip) {
+        idx = (idx + 1) % max_str;
+    }
+
+    if (last_str_tbl != NULL) {
+        *last_str_tbl = (u8)idx;
+    }
+
+    *last_str = idx;
+    return idx;
+}
+
+/* Deluxe: set trade string 5 (60B) */
+static void aQMgr_order_set_string_5(u8* last_str_tbl) {
+    aQMgr_set_random_string(l_aqmgr_str, mMsg_ITEM_STR0, 0x4C0, 16.0f, -1);
+}
+
+/* Deluxe: normal talk "aitekara" (from partner) (84B) */
+static void aQMgr_talk_normal_aitekara(QUEST_MANAGER_ACTOR* manager) {
+    manager->mail_memory = NULL;
+    aQMgr_init_normal_info(&l_normal_info);
+    aQMgr_normal_set_free_str(manager);
+    l_normal_info.free_idx = aQMgr_get_free_possession_idx(manager->give_item);
+    manager->sub_talk_state = aQMgr_TALK_SUB_STATE_DEMO_ORDER_WAIT;
+    manager->talk_step = aQMgr_TALK_STEP_DEMO_ORDER;
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 extern void aQMgr_talk_normal_init(QUEST_MANAGER_ACTOR* manager) {
     static aQMgr_TALK_INIT_PROC talk_proc[] = {
         &aQMgr_talk_normal_select_talk,

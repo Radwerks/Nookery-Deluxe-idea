@@ -1233,6 +1233,68 @@ extern void mFM_FieldInit(GAME_PLAY* play) {
 
     if (Common_Get(field_type) == mFI_FIELDTYPE2_FG) {
         mRF_CheckBeastRoad();
+
+#if VERSION >= VER_DELUXE
+    /* Ensure a town flag pole exists near the train station */
+    if (Common_Get(field_type) == mFI_FIELDTYPE_FG) {
+        int fbx;
+        int fbz;
+        int has_flag = FALSE;
+        int found = FALSE;
+
+        for (fbz = 0; fbz < FG_BLOCK_Z_NUM && !has_flag; fbz++) {
+            for (fbx = 0; fbx < FG_BLOCK_X_NUM && !has_flag; fbx++) {
+                int idx;
+                mActor_name_t* items = &Save_Get(fg[fbz][fbx].items[0][0]);
+
+                for (idx = 0; idx < UT_Z_NUM * UT_X_NUM; idx++) {
+                    if (items[idx] == FLAG || items[idx] == DUMMY_FLAG) {
+                        has_flag = TRUE;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!has_flag) {
+            static const s8 flag_offsets[][2] = {
+                {1, 0}, {-1, 0}, {0, 1}, {0, -1},
+                {1, 1}, {-1, 1}, {1, -1}, {-1, -1},
+                {2, 0}, {-2, 0}, {0, 2}, {0, -2}
+            };
+
+            for (fbz = 0; fbz < FG_BLOCK_Z_NUM && !found; fbz++) {
+                for (fbx = 0; fbx < FG_BLOCK_X_NUM && !found; fbx++) {
+                    int utx;
+                    int utz;
+                    mActor_name_t* items = &Save_Get(fg[fbz][fbx].items[0][0]);
+
+                    for (utz = 0; utz < UT_Z_NUM && !found; utz++) {
+                        for (utx = 0; utx < UT_X_NUM && !found; utx++) {
+                            if (items[utz * UT_X_NUM + utx] == TRAIN_STATION) {
+                                int i;
+
+                                for (i = 0; i < (int)(sizeof(flag_offsets) / sizeof(flag_offsets[0])) && !found; i++) {
+                                    int fx = utx + flag_offsets[i][0];
+                                    int fz = utz + flag_offsets[i][1];
+
+                                    if (fx >= 0 && fx < UT_X_NUM &&
+                                        fz >= 0 && fz < UT_Z_NUM &&
+                                        items[fz * UT_X_NUM + fx] == EMPTY_NO) {
+                                        items[fz * UT_X_NUM + fx] = FLAG;
+                                        osSyncPrintf("FLAG: placed near station block[%d][%d] ut(%d,%d)\n", fbz, fbx, fx, fz);
+                                        found = TRUE;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+#endif
+
     }
 
     mFM_PoorTreeUnderPlayerBlock();
@@ -1466,9 +1528,20 @@ extern void mFM_InitFgCombiSaveData(GAME* game) {
     }
 
     combo_info_p = data_combi_table;
+
+#if VERSION >= VER_DELUXE
+    if (!mFM_field_layout_preset) {
+#endif
+
     mRF_MakeRandomField(l_combiID, combo_info_p, data_combi_table_number, game);
     mFM_SetBlockKind(g_block_type_p, g_block_kind_p, l_combiID, combo_info_p, BLOCK_TOTAL_NUM);
     mFM_SetCombiTable(combi_table, l_combiID, BLOCK_X_NUM, BLOCK_Z_NUM);
+
+#if VERSION >= VER_DELUXE
+    }
+    mFM_field_layout_preset = FALSE;
+#endif
+
     fg_datasize = JW_GetResSizeFileNo(RESOURCE_FGDATA);
     fg_datasize_align = ALIGN_NEXT(fg_datasize, 32);
 
@@ -1883,3 +1956,449 @@ extern void mFM_SetIslandNpcRoomData(GAME* game, int malloc_flag) {
 #endif
     }
 }
+
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: set watered flower pointers for each block */
+static void mFM_SetFgWateredFlowersP(mFM_block_info_c* block_info, mActor_name_t field_id, int bx_max, int bz_max) {
+    int total;
+    int i;
+    int fg_block_count;
+    int bx;
+    int bz;
+    int offset;
+
+    total = bx_max * bz_max;
+    i = 0;
+
+    /* Clear all watered_flowers_p to NULL */
+    for (i = 0; i < total; i++) {
+        block_info[i].fg_info.watered_flowers_p = NULL;
+    }
+
+    /* Only set pointers for FG field type on the main field scene */
+    if (mFI_GET_TYPE(field_id) != 0) {
+        return;
+    }
+
+    if (Save_Get(scene_no) != SCENE_FG) {
+        return;
+    }
+
+    fg_block_count = 0;
+    offset = 0;
+    for (bz = 0; bz < bz_max; bz++) {
+        for (bx = 0; bx < bx_max; bx++) {
+            if (fg_block_count >= FG_BLOCK_TOTAL_NUM) {
+                break;
+            }
+
+            if (bx > 0 && bx < (bx_max - 1) && bz > 0 && bz < (bz_max - 3)) {
+                block_info[bz * bx_max + bx].fg_info.watered_flowers_p =
+                    Save_GetPointer(watered_flowers[fg_block_count][0]);
+                fg_block_count++;
+                offset += sizeof(u16) * UT_Z_NUM;
+            }
+
+            /* advance block (done via loop) */
+        }
+    }
+}
+
+/* Deluxe: get FG item profile entry pointer (4 bytes per entry) */
+static u8* mFM_GetFgItemProfile(mActor_name_t item) {
+    int idx;
+    u8* entry;
+    extern u8* g_item0_kind_table;
+
+    idx = -1;
+    entry = NULL;
+
+    /* Check regular FG item range (1-0xA1) */
+    if ((item & 0xFFFF) != 0 && (item & 0xFFFF) < 0xA2) {
+        idx = (item & 0xFFFF) - 1;
+    } else if ((item & 0xFFFF) >= 0x800 && (item & 0xFFFF) < 0x89D) {
+        /* Tree item range */
+        idx = (item & 0xFFFF) - 0x75F;
+    }
+
+    if (idx != -1) {
+        entry = (u8*)((u32)g_item0_kind_table + (u32)(idx << 2));
+    }
+
+    return entry;
+}
+
+/* Deluxe: clear items underneath a structure or special object */
+extern int mFM_clear_under_item(mActor_name_t item, int bx, int bz, int ut_x, int ut_z) {
+    u8* entry;
+    int item_type;
+    int changed;
+    mActor_name_t new_item;
+
+    changed = FALSE;
+    entry = mFM_GetFgItemProfile(item);
+
+    if (entry != NULL) {
+        item_type = entry[0];
+    } else {
+        item_type = -1;
+    }
+
+    new_item = item;
+
+    if (item_type == 1) {
+        int subtype = (entry[3] >> 5) & 7;
+
+        if (subtype != 0) {
+            mAGrw_KillTree_com(&new_item);
+            if (new_item != item) {
+                changed = TRUE;
+            }
+        }
+    } else if ((item & 0xFFFF) >= SIGNBOARD_START && (item & 0xFFFF) <= SIGNBOARD_END) {
+        new_item = EMPTY_NO;
+        changed = TRUE;
+    } else if (item_type == 2) {
+        new_item = EMPTY_NO;
+        changed = TRUE;
+    } else if ((item & 0xFFFF) >= SNOWMAN0 && (item & 0xFFFF) <= SNOWMAN7) {
+        mSN_ClearSnowman(&new_item);
+        changed = TRUE;
+    }
+
+    if (changed != FALSE) {
+        mFI_BlockUtNumtoFGSet(new_item, bx, bz, ut_x, ut_z);
+    }
+
+    return changed;
+}
+
+/* Deluxe: check if item is a structure (tree, rock, signboard, etc.) */
+extern int mFM_check_structure(mActor_name_t item) {
+    u8* entry;
+    int item_type;
+    int result;
+
+    result = FALSE;
+    entry = mFM_GetFgItemProfile(item);
+
+    if (entry != NULL) {
+        item_type = entry[0];
+    } else {
+        item_type = -1;
+    }
+
+    /* Tree type with subtype > 0 */
+    if (item_type == 1) {
+        int subtype = (entry[3] >> 5) & 7;
+
+        if (subtype != 0) {
+            return TRUE;
+        }
+    }
+
+    /* Ground/rock type */
+    if (item_type == 2) {
+        return TRUE;
+    }
+
+    /* Types 4-5 (weeds/flowers) */
+    if (item_type >= 4 && item_type <= 5) {
+        return TRUE;
+    }
+
+    /* Types 0x14-0x15 */
+    if (item_type >= 0x14 && item_type <= 0x15) {
+        return TRUE;
+    }
+
+    /* Types 0xC-0x10 */
+    if (item_type >= 0xC && item_type <= 0x10) {
+        return TRUE;
+    }
+
+    /* Empty/reserved items */
+    if ((item & 0xFFFF) == 0xFFFF) {
+        return TRUE;
+    }
+
+    if ((item & 0xFFFF) == 0xFF00) {
+        return TRUE;
+    }
+
+    /* Signboards */
+    if ((item & 0xFFFF) >= SIGNBOARD_START && (item & 0xFFFF) <= SIGNBOARD_END) {
+        return TRUE;
+    }
+
+    /* NPC type (NAME_TYPE_STRUCT = 5) */
+    if (ITEM_NAME_GET_TYPE(item) == NAME_TYPE_STRUCT) {
+        return TRUE;
+    }
+
+    /* Snowman */
+    if ((item & 0xFFFF) >= SNOWMAN0 && (item & 0xFFFF) <= SNOWMAN7) {
+        return TRUE;
+    }
+
+    return result;
+}
+
+/* Deluxe: check if item is a clearable plant type 0 (tree or ground item) */
+extern int mFM_clear_plant_0(mActor_name_t item) {
+    u8* entry;
+
+    entry = mFM_GetFgItemProfile(item);
+
+    if (entry == NULL) {
+        return FALSE;
+    }
+
+    if (entry[0] == 1) {
+        int subtype = (entry[3] >> 5) & 7;
+
+        if (subtype == 1) {
+            return TRUE;
+        }
+    }
+
+    if (entry[0] == 2) {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+/* Deluxe: check if item is a clearable plant type 1 (mature tree) */
+extern int mFM_clear_plant_1(mActor_name_t item) {
+    u8* entry;
+
+    entry = mFM_GetFgItemProfile(item);
+
+    if (entry == NULL) {
+        return FALSE;
+    }
+
+    if (entry[0] != 1) {
+        return FALSE;
+    }
+
+    {
+        int subtype = (entry[3] >> 5) & 7;
+
+        if (subtype < 2) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+/* Deluxe: check if item is a signboard */
+extern int mFM_clear_board(mActor_name_t item) {
+    if (item >= SIGNBOARD_START && item <= SIGNBOARD_END) {
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* Deluxe: check if item is a snowman */
+extern int mFM_clear_snowman(mActor_name_t item) {
+    if (item >= SNOWMAN0 && item <= SNOWMAN7) {
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* Deluxe: check if a player-clearable item matches a check type */
+extern int mFM_check_player_clear_item(mActor_name_t fg_item, int check_val) {
+    typedef int (*clear_check_proc)(mActor_name_t);
+    static clear_check_proc clear_proc[4] = {
+        mFM_clear_plant_0,
+        mFM_clear_plant_1,
+        mFM_clear_board,
+        mFM_clear_snowman,
+    };
+    int result;
+
+    result = FALSE;
+
+    if (check_val >= 0 && check_val < 4) {
+        result = clear_proc[check_val](fg_item);
+    }
+
+    return result;
+}
+
+/* Deluxe: clear items around a structure position */
+extern void mFM_clear_around_structure(int bx, int bz, int ut_x, int ut_z) {
+    static int ut_tbl[4][2] = {
+        { -1, 0 },
+        {  1, 0 },
+        {  0, -1 },
+        {  0, 1 },
+    };
+    int structure_count;
+    int check_val;
+    int cleared;
+    int i;
+    mActor_name_t item;
+    int adj_ut_x;
+    int adj_ut_z;
+
+    /* First pass: count how many adjacent tiles are structures */
+    structure_count = 0;
+    for (i = 0; i < 4; i++) {
+        item = EMPTY_NO;
+        if (mFI_GetBlockUtNum2FG(&item, bx, bz, ut_x + ut_tbl[i][0], ut_z + ut_tbl[i][1]) == TRUE) {
+            if (mFM_check_structure(item) == TRUE) {
+                structure_count++;
+            }
+        }
+    }
+
+    /* Only clear if all 4 adjacent tiles are structures */
+    if (structure_count != 4) {
+        return;
+    }
+
+    /* Second pass: try to clear adjacent items for each check type */
+    for (check_val = 0; check_val < 4; check_val++) {
+        cleared = FALSE;
+
+        for (i = 0; i < 4; i++) {
+            item = EMPTY_NO;
+            adj_ut_x = ut_x + ut_tbl[i][0];
+            adj_ut_z = ut_z + ut_tbl[i][1];
+
+            if (mFI_GetBlockUtNum2FG(&item, bx, bz, adj_ut_x, adj_ut_z) == TRUE) {
+                if (mFM_check_player_clear_item(item, check_val) == TRUE) {
+                    cleared = mFM_clear_under_item(item, bx, bz, adj_ut_x, adj_ut_z);
+                    if (cleared == TRUE) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (cleared == TRUE) {
+            break;
+        }
+    }
+}
+
+/* Deluxe: god hand debug feature - clear item under debug cursor */
+extern void mFM_god_hand(GAME_PLAY* play) {
+    int scene;
+    mActor_name_t item;
+    int bx;
+    int bz;
+    int ut_x;
+    int ut_z;
+    xyz_t wpos;
+    s16* cursor;
+
+    scene = Save_Get(scene_no);
+    item = EMPTY_NO;
+    bx = 0;
+    bz = 0;
+    ut_x = 0;
+    ut_z = 0;
+
+    if (scene != SCENE_FG) {
+        return;
+    }
+
+    if (play == NULL) {
+        return;
+    }
+
+    cursor = (s16*)play->_20A8;
+    if (cursor == NULL) {
+        return;
+    }
+
+    wpos.x = (f32)cursor[1];
+    wpos.y = (f32)cursor[2];
+    wpos.z = (f32)cursor[3];
+
+    if (mFI_Wpos2BkandUtNuminBlock(&bx, &bz, &ut_x, &ut_z, wpos) != TRUE) {
+        return;
+    }
+
+    if (mFI_GetBlockUtNum2FG(&item, bx, bz, ut_x, ut_z) == TRUE) {
+        mFM_clear_under_item(item, bx, bz, ut_x, ut_z);
+    }
+
+    mFM_clear_around_structure(bx, bz, ut_x, ut_z);
+}
+
+/* Deluxe: update BGM scene mode based on current scene */
+extern void mFM_update_scene_mode(GAME_PLAY* play, int scene) {
+    static u8 museum_status_tbl[5] = { 1, 2, 5, 4, 3 };
+    u8 scene_mode;
+    u8 wipe_type;
+
+    scene_mode = sAdo_GetSceneMode();
+    wipe_type = play->fb_wipe_type;
+
+    if (wipe_type == WIPE_TYPE_EVENT ||
+        mFI_GET_TYPE(g_fdinfo->field_id) == mFI_FIELD_PLAYER0_ROOM ||
+        mFI_GET_TYPE(g_fdinfo->field_id) == mFI_FIELD_ROOM0 ||
+        mFI_GET_TYPE(g_fdinfo->field_id) == mFI_FIELD_NPCROOM0) {
+        /* Room/indoor scenes */
+        if (scene >= SCENE_MUSEUM_ENTRANCE && scene <= SCENE_MUSEUM_ROOM_FISH) {
+            mBGMPsComp_museum_status(museum_status_tbl[scene - SCENE_MUSEUM_ENTRANCE]);
+            if (wipe_type != WIPE_TYPE_EVENT) {
+                scene_mode = 15;
+            }
+        } else if (wipe_type != WIPE_TYPE_EVENT) {
+            if (scene == SCENE_LIGHTHOUSE) {
+                scene_mode = 16;
+            } else if (mEv_CheckFirstIntro() == TRUE) {
+                scene_mode = 10;
+            } else {
+                scene_mode = 2;
+            }
+        }
+    } else if (mFI_GET_TYPE(g_fdinfo->field_id) == 0) {
+        /* FG field type */
+        if (scene != SCENE_TITLE_DEMO) {
+            if (mEv_CheckFirstIntro() == TRUE) {
+                scene_mode = 9;
+            } else if (mEv_CheckGateway() == TRUE) {
+                scene_mode = 8;
+            } else {
+                scene_mode = 1;
+            }
+        }
+    } else {
+        /* Other scenes */
+        if (scene == SCENE_PLAYERSELECT || scene == SCENE_PLAYERSELECT_2 ||
+            scene == SCENE_PLAYERSELECT_3 || scene == SCENE_PLAYERSELECT_SAVE) {
+            scene_mode = 3;
+        } else if (scene == SCENE_START_DEMO || scene == SCENE_START_DEMO2 ||
+                   scene == SCENE_START_DEMO3) {
+            scene_mode = 4;
+        } else {
+            scene_mode = 0;
+        }
+    }
+
+    mBGMPsComp_scene_mode(scene_mode);
+}
+
+int mFM_field_layout_preset = FALSE;
+
+extern void mFM_GeneratePreviewLayout(GAME* game) {
+    mFM_combination_c* combi_table = Save_Get(combi_table[0]);
+    mFM_combo_info_c* combo_info_p = data_combi_table;
+
+    mRF_MakeRandomField(l_combiID, combo_info_p, data_combi_table_number, game);
+    mFM_SetBlockKind(g_block_type_p, g_block_kind_p, l_combiID, combo_info_p, BLOCK_TOTAL_NUM);
+    mFM_SetCombiTable(combi_table, l_combiID, BLOCK_X_NUM, BLOCK_Z_NUM);
+    mFM_field_layout_preset = TRUE;
+}
+
+#endif /* VERSION >= VER_DELUXE */

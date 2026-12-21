@@ -657,3 +657,363 @@ extern void banti_draw(GAME_PLAY* play) {
         CLOSE_DISP(g);
     }
 }
+
+#if VERSION >= VER_GAFU01_00
+/* Deluxe: check if banti animation needs reset (84B)
+ * Returns TRUE if the animation is currently playing and should
+ * be reset (e.g., after time travel or reset stone interaction).
+ * Resets animation to stopped state and returns the previous state. */
+extern int banti_chk_reset_anime(Banti_anim_c* anim) {
+    int was_playing = FALSE;
+
+    if (anim->state == banti_ANIM_STATE_PLAYING) {
+        was_playing = TRUE;
+        anim->keyframe.frame_control.current_frame = 1.0f;
+        anim->keyframe.frame_control.speed = 0.0f;
+        anim->state = banti_ANIM_STATE_STOPPED;
+    }
+
+    return was_playing;
+}
+#endif
+
+#if VERSION >= VER_DELUXE
+
+/* Deluxe bulletin board display type */
+static int banti_display_type;
+
+/* Forward declarations for PP and N64 banti variants */
+extern void banti_pp_ct(void);
+extern void banti_pp_dt(void);
+extern void banti_pp_move(GAME_PLAY* play);
+extern void banti_pp_draw(GAME_PLAY* play);
+extern void banti_64_ct(void);
+extern void banti_64_dt(void);
+extern void banti_64_move(GAME_PLAY* play);
+extern void banti_64_draw(GAME_PLAY* play);
+
+/**
+ * @brief Update acre label vertex positions (60B).
+ *
+ * Adjusts vertex UV coordinates for the acre label display
+ * on the bulletin board. Maps the digit index to texture
+ * coordinates for the acre row/column indicator.
+ *
+ * @param vtx Vertex array to modify
+ * @param u_offset Horizontal texture offset
+ * @param v_offset Vertical texture offset
+ */
+extern void banti_update_acre_label_vertices(Vtx* vtx, int u_offset, int v_offset) {
+    if (vtx != NULL) {
+        vtx[0].v.tc[0] = (short)(u_offset * 16 * 32);
+        vtx[0].v.tc[1] = (short)(v_offset * 16 * 32);
+        vtx[1].v.tc[0] = (short)((u_offset + 1) * 16 * 32);
+        vtx[1].v.tc[1] = (short)(v_offset * 16 * 32);
+        vtx[2].v.tc[0] = (short)((u_offset + 1) * 16 * 32);
+        vtx[2].v.tc[1] = (short)((v_offset + 1) * 16 * 32);
+        vtx[3].v.tc[0] = (short)(u_offset * 16 * 32);
+        vtx[3].v.tc[1] = (short)((v_offset + 1) * 16 * 32);
+    }
+}
+
+/**
+ * @brief Draw acre label on the bulletin board display (324B).
+ *
+ * Renders the current acre identifier (e.g., "A-3") on the
+ * bulletin board HUD using the player's current field position.
+ * Uses texture segments for row letter and column number.
+ *
+ * @param gfx_pp Display list pointer
+ * @param play Game play state
+ * @param alpha Display alpha value
+ */
+extern void banti_draw_acre_label(Gfx** gfx_pp, GAME_PLAY* play, int alpha) {
+    GRAPH* g = play->game.graph;
+    Vtx* vtx;
+    Mtx* m;
+    int acre_x, acre_z;
+    int row, col;
+    u8 a = (u8)alpha;
+
+    if (mFI_GET_TYPE(mFI_GetFieldId()) != mFI_FIELDTYPE_FG) {
+        return;
+    }
+
+    vtx = (Vtx*)GRAPH_ALLOC_TYPE(g, Vtx, 8);
+    m = (Mtx*)GRAPH_ALLOC_TYPE(g, Mtx, 1);
+
+    if (vtx == NULL || m == NULL) {
+        return;
+    }
+
+    /* Get the player's acre position */
+    {
+        ACTOR* player = (ACTOR*)get_player_actor_withoutCheck(play);
+
+        if (player == NULL) {
+            return;
+        }
+
+        acre_x = (int)(player->world.position.x / mFI_BK_WORLDSIZE_X_F);
+        acre_z = (int)(player->world.position.z / mFI_BK_WORLDSIZE_Z_F);
+    }
+
+    /* Clamp to valid range */
+    if (acre_x < 0) acre_x = 0;
+    if (acre_x > 6) acre_x = 6;
+    if (acre_z < 0) acre_z = 0;
+    if (acre_z > 6) acre_z = 6;
+
+    row = acre_z;  /* A-G rows */
+    col = acre_x;  /* 1-7 columns */
+
+    /* Set up row letter vertices */
+    {
+        int i;
+        short base_x = 120;
+        short base_y = -55;
+
+        for (i = 0; i < 4; i++) {
+            vtx[i].v.ob[0] = base_x + ((i & 1) ? 16 : 0);
+            vtx[i].v.ob[1] = base_y + ((i >= 2) ? -16 : 0);
+            vtx[i].v.ob[2] = 0;
+            vtx[i].v.flag = 0;
+            vtx[i].v.cn[0] = 255;
+            vtx[i].v.cn[1] = 255;
+            vtx[i].v.cn[2] = 255;
+            vtx[i].v.cn[3] = a;
+        }
+    }
+
+    /* Set up column number vertices */
+    {
+        int i;
+        short base_x = 140;
+        short base_y = -55;
+
+        for (i = 0; i < 4; i++) {
+            vtx[4 + i].v.ob[0] = base_x + ((i & 1) ? 16 : 0);
+            vtx[4 + i].v.ob[1] = base_y + ((i >= 2) ? -16 : 0);
+            vtx[4 + i].v.ob[2] = 0;
+            vtx[4 + i].v.flag = 0;
+            vtx[4 + i].v.cn[0] = 255;
+            vtx[4 + i].v.cn[1] = 255;
+            vtx[4 + i].v.cn[2] = 255;
+            vtx[4 + i].v.cn[3] = a;
+        }
+    }
+
+    /* Set texture coordinates for row and column */
+    banti_update_acre_label_vertices(&vtx[0], row, 0);
+    banti_update_acre_label_vertices(&vtx[4], col, 1);
+
+    _Matrix_to_Mtx(m);
+
+    gSPMatrix(gfx_pp[0]++, m, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gDPSetPrimColor(gfx_pp[0]++, 0, a, 255, 255, 200, a);
+    gDPSetEnvColor(gfx_pp[0]++, 60, 30, 10, a);
+}
+
+/**
+ * @brief Format hour for display (56B).
+ *
+ * Converts a 24-hour value to 12-hour format for the
+ * bulletin board clock display.
+ *
+ * @param hour 24-hour format hour (0-23)
+ * @return 12-hour format hour (1-12)
+ */
+extern int banti_fmt_hr(int hour) {
+    if (hour == 0 || hour == 12) {
+        return 12;
+    } else if (hour > 12) {
+        return hour - 12;
+    }
+
+    return hour;
+}
+
+/**
+ * @brief Check and initialize animation for digit change (72B).
+ *
+ * Compares current and target values. If they differ and the
+ * animation is currently stopped, starts the transition animation.
+ *
+ * @param anim Banti animation state
+ * @param current Current displayed value
+ * @param target Target value to transition to
+ */
+extern void banti_chk_init_anim(Banti_anim_c* anim, int current, int target) {
+    if (anim->state == banti_ANIM_STATE_STOPPED && current != target) {
+        banti_animation_init_hiduke(anim);
+        anim->state = banti_ANIM_STATE_PLAYING;
+    }
+}
+
+/**
+ * @brief Check and init tens digit animation (44B).
+ *
+ * Compares the tens digits of two values and starts animation
+ * if they differ.
+ *
+ * @param anim Banti animation state
+ * @param current Current value
+ * @param target Target value
+ */
+extern void banti_chk_init_tens_anim(Banti_anim_c* anim, int current, int target) {
+    banti_chk_init_anim(anim, current / 10, target / 10);
+}
+
+/**
+ * @brief Check and init ones digit animation (60B).
+ *
+ * Compares the ones digits of two values and starts animation
+ * if they differ.
+ *
+ * @param anim Banti animation state
+ * @param current Current value
+ * @param target Target value
+ */
+extern void banti_chk_init_ones_anim(Banti_anim_c* anim, int current, int target) {
+    int cur_ones = current - (current / 10) * 10;
+    int tgt_ones = target - (target / 10) * 10;
+
+    banti_chk_init_anim(anim, cur_ones, tgt_ones);
+}
+
+/**
+ * @brief Bulletin board constructor (84B).
+ *
+ * Wrapper constructor that dispatches to the appropriate banti
+ * variant (GC, PP, or N64) based on the current display type.
+ * Initializes the display type and calls the variant constructor.
+ */
+extern void mBanti_ct(void) {
+    banti_display_type = 0;
+
+    switch (banti_display_type) {
+        case 0:
+            banti_ct();
+            break;
+        case 1:
+            banti_pp_ct();
+            break;
+        case 2:
+            banti_64_ct();
+            break;
+    }
+}
+
+/**
+ * @brief Bulletin board destructor (72B).
+ *
+ * Wrapper destructor that dispatches to the appropriate banti
+ * variant based on the current display type.
+ */
+extern void mBanti_dt(void) {
+    switch (banti_display_type) {
+        case 0:
+            banti_dt();
+            break;
+        case 1:
+            banti_pp_dt();
+            break;
+        case 2:
+            banti_64_dt();
+            break;
+    }
+}
+
+/**
+ * @brief Bulletin board move/update (60B).
+ *
+ * Wrapper move function that dispatches to the appropriate banti
+ * variant based on the current display type.
+ */
+extern void mBanti_mv(GAME_PLAY* play) {
+    switch (banti_display_type) {
+        case 0:
+            banti_move(play);
+            break;
+        case 1:
+            banti_pp_move(play);
+            break;
+        case 2:
+            banti_64_move(play);
+            break;
+    }
+}
+
+/**
+ * @brief Bulletin board draw (60B).
+ *
+ * Wrapper draw function that dispatches to the appropriate banti
+ * variant based on the current display type.
+ */
+extern void mBanti_dw(GAME_PLAY* play) {
+    switch (banti_display_type) {
+        case 0:
+            banti_draw(play);
+            break;
+        case 1:
+            banti_pp_draw(play);
+            break;
+        case 2:
+            banti_64_draw(play);
+            break;
+    }
+}
+
+/**
+ * @brief Set bulletin board display type (68B).
+ *
+ * Reads the current game configuration and selects the appropriate
+ * banti display variant. If the type changes, destroys the current
+ * variant and constructs the new one. Types:
+ *   0 = GC-native (skeleton keyframe animation)
+ *   1 = PP (piracy protection banner style)
+ *   2 = N64 (N64-era GBI display list style)
+ */
+extern void banti_set_type(void) {
+    int new_type = 0; /* Default: GC-native */
+    GAME_PLAY* play = (GAME_PLAY*)gamePT;
+
+    if (play != NULL) {
+        /* Select type based on game state */
+        if (Common_Get(time.rtc_time).year >= 2004) {
+            new_type = 1; /* PP style for Deluxe year range */
+        }
+    }
+
+    if (new_type != banti_display_type) {
+        /* Destroy current */
+        switch (banti_display_type) {
+            case 0:
+                banti_dt();
+                break;
+            case 1:
+                banti_pp_dt();
+                break;
+            case 2:
+                banti_64_dt();
+                break;
+        }
+
+        banti_display_type = new_type;
+
+        /* Construct new */
+        switch (banti_display_type) {
+            case 0:
+                banti_ct();
+                break;
+            case 1:
+                banti_pp_ct();
+                break;
+            case 2:
+                banti_64_ct();
+                break;
+        }
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

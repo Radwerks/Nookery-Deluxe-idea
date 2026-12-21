@@ -113,4 +113,26 @@ static void aEPK_actor_draw(ACTOR* actorx, GAME* game) {
     NPC_CLIP->draw_proc(actorx, game);
 }
 
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: get present index for Halloween pumpkin event (224B)
+ * Searches the player's pockets for a matching present item */
+static int aEPK_get_present_idx(mActor_name_t present) {
+    int i;
+
+    for (i = 0; i < mPr_POCKETS_SLOT_COUNT; i++) {
+        mActor_name_t item = Now_Private->inventory.pockets[i];
+
+        if (item == present) {
+            if ((NowPrivate_GetItemCond(i) & mPr_ITEM_COND_PRESENT) != 0) {
+                return i;
+            }
+        }
+    }
+
+    return -1;
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
 #include "../src/actor/npc/event/ac_ev_pumpkin_talk.c_inc"

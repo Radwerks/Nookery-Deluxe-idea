@@ -2520,12 +2520,20 @@ static void mBGM_main_control(mBGM* bgm) {
 
 static void mBGM_weather_set() {
     s16 weather = Common_Get(weather);
-
+#if VERSION >= VER_DELUXE
+    /* Leaves weather uses sakura ambience (calm rustling) */
+    if (weather == mEnv_WEATHER_LEAVES) {
+        weather = mEnv_WEATHER_SAKURA;
+    } else if (weather >= mEnv_WEATHER_NUM || weather < 0) {
+        weather = mEnv_WEATHER_CLEAR;
+    }
+#else
     if (weather >= mEnv_WEATHER_LEAVES) {
         weather = mEnv_WEATHER_SAKURA;
     } else if (weather < 0) {
         weather = mEnv_WEATHER_CLEAR;
     }
+#endif
 
     sAdo_Tenki(weather);
 }
@@ -2658,3 +2666,12 @@ extern void mBGM_reset() {
     mBGMFieldNorm_ct(&bgm->field_norm);
     mBGMForce_ct(&bgm->force);
 }
+
+#if VERSION >= VER_DELUXE
+extern void mBGM_GetCurrentMusicName(u8* dst) {
+    int i;
+    for (i = 0; i < mBGM_MUSIC_NAME_LEN; i++) {
+        dst[i] = 0;
+    }
+}
+#endif

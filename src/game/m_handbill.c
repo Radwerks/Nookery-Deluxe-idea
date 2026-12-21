@@ -6,6 +6,11 @@
 #include "m_font.h"
 #include "libultra/libultra.h"
 
+#if VERSION >= VER_DELUXE
+#include "m_common_data.h"
+#include "m_time.h"
+#endif
+
 static u32 Ps_table_rom_start;
 static u32 Ps_rom_start;
 static u32 Handbill_table_rom_start;
@@ -866,3 +871,58 @@ extern int mHandbillz_load(mHandbillz_Info_c* info) {
 
     return res;
 }
+
+#if VERSION >= VER_DELUXE
+
+/**
+ * @brief Get message of the week data address and size (72B).
+ *
+ * Retrieves the ARAM address and size of a "message of the week"
+ * bulletin board entry from the message tables.
+ *
+ * @param idx Message index
+ * @param addr Output pointer for ARAM address
+ * @param size Output pointer for data size
+ */
+extern void mHandbill_Get_MsgOfTheWeekDataAddressAndSize(int idx, u32* addr, u32* size) {
+    mMsg_Get_BodyParam(Handbill_table_rom_start, Handbill_rom_start, idx, addr, size);
+}
+
+/**
+ * @brief Load bulletin board message of the week from ROM (280B).
+ *
+ * Loads the weekly bulletin board message from ARAM into a RAM buffer,
+ * performing alignment, control code conversion, and space-filling
+ * as needed.
+ */
+extern void mHandbill_Load_BbsMsgOfTheWeekFromRom(void) {
+    static u8 motw_buf[263] ATTRIBUTE_ALIGN(32);
+    u32 motw_addr;
+    u32 motw_size;
+    int idx;
+
+    mHandbill_load_init();
+
+    /* Use the current week index from the save data */
+    idx = Common_Get(time.now_sec) / (7 * 24 * mTM_SECONDS_IN_HOUR);
+    mHandbill_Get_MsgOfTheWeekDataAddressAndSize(idx, &motw_addr, &motw_size);
+
+    if (motw_size == 0 || motw_addr == 0) {
+        return;
+    }
+
+    {
+        u32 aligned_addr = ALIGN_PREV(motw_addr, 32);
+        u32 data_ofs = motw_addr - aligned_addr;
+        u32 size = ALIGN_NEXT(data_ofs + motw_size, 32);
+
+        bzero(motw_buf, sizeof(motw_buf));
+        _JW_GetResourceAram(aligned_addr, motw_buf, size);
+
+        if (motw_size > 0) {
+            mHandbill_Change_ControlCode(motw_buf + data_ofs, mHandbill_BODY_LEN, motw_size, mHandbill_FILL_SPACE);
+        }
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */

@@ -8,6 +8,7 @@
 #include "m_bgm.h"
 #include "m_player_lib.h"
 #include "m_house.h"
+#include "pc_settings.h"
 
 enum {
     aID_ACT_FIRST_SET,
@@ -61,6 +62,11 @@ static void aID_actor_ct(ACTOR* actorx, GAME* game) {
     Common_Get(clip).demo_clip->type = mDemo_CLIP_TYPE_INTRO_DEMO;
 
     if (mEv_CheckFirstIntro() == TRUE) {
+#if VERSION >= VER_DELUXE
+        /* Deluxe: defer intro skip to first move frame (Now_Private is NULL here) */
+        intro_demo->player_intro_demo_state = 99;
+        intro_demo->action_proc = (aID_ACT_PROC)none_proc1;
+#else
         if (Common_Get(field_type) == mFI_FIELDTYPE_FG) {
             switch (mFI_GET_TYPE(Common_Get(last_field_id))) {
                 case mFI_FIELD_PLAYER0_ROOM:
@@ -76,6 +82,7 @@ static void aID_actor_ct(ACTOR* actorx, GAME* game) {
         } else {
             aID_setupAction(intro_demo, play, aID_ACT_IN_HOUSE);
         }
+#endif
     } else {
         aID_setupAction(intro_demo, play, aID_ACT_FIRST_JOB);
     }

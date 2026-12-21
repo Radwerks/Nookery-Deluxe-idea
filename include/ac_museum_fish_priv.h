@@ -144,7 +144,12 @@ struct _FISH_PRIVATE_DATA {
     s16 _644;
     s16 _646;
     f32 hamon_accum;
-}; // size 64C
+#if VERSION >= VER_DELUXE
+    f32 hari_scale_x; /* Deluxe: puff/tentacle scale X */
+    f32 hari_scale_y; /* Deluxe: puff/tentacle scale Y */
+    f32 hari_scale_z; /* Deluxe: puff/tentacle scale Z */
+#endif
+};
 
 // Holds data for the underwater grass
 typedef mfish_keyframe_c MUSEUM_FISH_KUSA_DATA;
@@ -211,6 +216,7 @@ extern float kusa_start_frame[14];
 
 // ac_museum_fish.c_inc
 void Museum_Fish_Prv_data_init(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game, int fishNum, int r6);
+void Museum_Fish_Kusa_Move(MUSEUM_FISH_ACTOR* actor, GAME* game);
 void Museum_Fish_Actor_ct(ACTOR* actor, GAME* game);
 void Museum_Fish_Actor_dt(ACTOR* actor, GAME* game);
 // int Museum_Fish_GetMsgNo(ACTOR* actor);
@@ -507,6 +513,31 @@ void mfish_kurage_turn_init(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
 void mfish_kurage_turn(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
 void mfish_kurage_mv(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
 void mfish_kurage_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+
+// ac_museum_fish_hari.c_inc
+void mfish_hari_ct(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_hari_mv(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_hari_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+
+// ac_museum_fish_hirame.c_inc
+void mfish_hirame_ct(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_hirame_mv(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_hirame_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+
+// ac_museum_fish_ika.c_inc
+void mfish_ika_ct(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_ika_mv(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_ika_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+
+// ac_museum_fish_tako.c_inc
+void mfish_tako_ct(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_tako_mv(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_tako_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+
+// ac_museum_fish_tatu.c_inc
+void mfish_tatu_ct(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_tatu_mv(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
+void mfish_tatu_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game);
 
 // ac_museum_fish_hasu.c_inc
 void mfish_hasu_ct(mfish_hasu_c* actor, GAME* game);

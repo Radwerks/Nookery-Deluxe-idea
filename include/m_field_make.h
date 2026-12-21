@@ -253,6 +253,9 @@ typedef struct field_fg_info_s {
     mFM_move_actor_c move_actors[mFM_MOVE_ACTOR_NUM];
     u16 move_actor_bit_data;
     u8 haniwa_step[mFM_HANIWA_STEP_NUM];
+#if VERSION >= VER_DELUXE
+    u16* watered_flowers_p;
+#endif
 } mFM_fg_info_c;
 
 typedef struct field_block_info_s {
@@ -345,6 +348,11 @@ extern void mFM_toSummer();
 extern void mFM_returnSeason();
 extern void mFM_RestoreIslandBG(int* island_x_blocks, int bx_num);
 extern void mFM_SetIslandNpcRoomData(GAME* game, int malloc_flag);
+
+#if VERSION >= VER_DELUXE
+extern int mFM_field_layout_preset;
+extern void mFM_GeneratePreviewLayout(GAME* game);
+#endif
 
 #ifdef TARGET_PC
 extern void mFM_InitActableEndian(void);

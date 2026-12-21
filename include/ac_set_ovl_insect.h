@@ -32,6 +32,15 @@ enum insect_spawn_area {
                                                       are in the acre */
     aSOI_SPAWN_AREA_NOTHING,
 
+#if VERSION >= VER_DELUXE
+    aSOI_SPAWN_AREA_UNDER_TREE,    /* under a tree on the island (ground insects) */
+    aSOI_SPAWN_AREA_ON_RIVER,      /* on river surface */
+    aSOI_SPAWN_AREA_WATERSIDE,     /* near water's edge (sand/wave) */
+    aSOI_SPAWN_AREA_ON_BALL,       /* on dung ball (dung beetle) */
+    aSOI_SPAWN_AREA_ON_NPC,        /* on NPC (flea) */
+    aSOI_SPAWN_AREA_ISLAND_GOKI,   /* island cockroach on palm tree */
+#endif
+
     aSOI_SPAWN_AREA_NUM
 };
 
@@ -92,6 +101,13 @@ enum insect_term {
 };
 
 extern int aSOI_insect_set(SET_MANAGER* set_manager, GAME_PLAY* play);
+
+#if VERSION >= VER_DELUXE
+
+extern int aSOI_count_trash_in_island(int bz);
+extern int aSOI_new_tree_check(mActor_name_t fg_item);
+
+#endif
 
 #ifdef __cplusplus
 }

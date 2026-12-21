@@ -39,7 +39,32 @@ static void Airplane_Actor_ct(ACTOR* actor, GAME* game) {
     AIRPLANE_ACTOR* airplane = (AIRPLANE_ACTOR*)actor;
 
     Shape_Info_init(actor, 0.0f, &mAc_ActorShadowEllipse, 6.5f, 6.5f);
-    airplane->status = 5;
+#if VERSION >= VER_DELUXE
+        /* Deluxe: pick up the landed airplane as an inventory item */
+        {
+            Private_c* priv = Common_Get(now_private);
+            int i;
+
+            if (priv == NULL) {
+                return;
+            }
+
+            /* Try to place in empty pocket slot first */
+            for (i = 0; i < mPr_POCKETS_SLOT_COUNT; i++) {
+                if (priv->inventory.pockets[i] == EMPTY_NO) {
+                    mPr_SetPossessionItem(priv, i, ITM_PAPER_AIRPLANE, 0);
+                    sAdo_OngenTrgStart(0x2A, &actor->world.position);
+                    Actor_delete(actor);
+                    return;
+                }
+            }
+
+            /* If pockets full, play error sound */
+            sAdo_SysTrgStart(0x0A);
+        }
+#else
+        airplane->status = aAp_STATUS_PLAYER_CATCH; /* player is now "holding" the airplane */
+#endif
 
     airplane->speed = 6.2f;
     airplane->y_speed = 0.0f;
@@ -382,3 +407,47 @@ static void Airplane_Actor_move(ACTOR* actor, GAME* game) {
     offset_y = aAp_GetBgCheckOffsetY(airplane->status);
     mCoBG_BgCheckControll(NULL, actor, 15.0f, offset_y, FALSE, FALSE, 0);
 }
+
+#if VERSION >= VER_DELUXE
+extern int aAP_PlayerStateOK(GAME* game) {
+    int idx = mPlib_get_player_actor_main_index(game);
+
+    if (idx == mPlayer_INDEX_DEMO_WAIT || idx == mPlayer_INDEX_WAIT) {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+extern s16 aAP_Get_flow_angle(ACTOR* actorx) {
+    xyz_t flow;
+
+    mCoBG_GetWaterFlow(&flow, actorx->bg_collision_check.result.unit_attribute);
+    return atans_table(flow.z, flow.x);
+}
+
+extern void aAP_effect_hamon(ACTOR* actorx, GAME* game, s16 arg) {
+    xyz_t pos;
+    s16 flow_angle;
+
+    pos.x = actorx->world.position.x;
+    pos.y = actorx->world.position.y;
+    pos.z = actorx->world.position.z;
+
+    flow_angle = aAP_Get_flow_angle(actorx);
+
+    if (Common_Get(clip.effect_clip) != NULL) {
+        (*Common_Get(clip.effect_clip)->effect_make_proc)(eEC_EFFECT_TURI_HAMON, pos, 1, flow_angle, game, actorx->npc_id,
+                                                          arg, 0);
+    }
+}
+
+extern void aAp_ReleasePlayerLock(ACTOR* actorx, GAME* game) {
+    AIRPLANE_ACTOR* airplane = (AIRPLANE_ACTOR*)actorx;
+
+    if (airplane->status == aAp_STATUS_PLAYER_CATCH) {
+        mPlib_request_main_wait_type3(game);
+        airplane->status = aAp_STATUS_START_FLY_MOVE;
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

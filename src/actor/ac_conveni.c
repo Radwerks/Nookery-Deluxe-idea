@@ -123,3 +123,12 @@ static void aCNV_actor_dt(ACTOR* actorx, GAME* game) {
 
 #include "../src/actor/ac_conveni_move.c_inc"
 #include "../src/actor/ac_conveni_draw.c_inc"
+
+#if VERSION >= VER_DELUXE
+extern void aCNV_request_close_door(CONVENI_ACTOR* conveni, GAME_PLAY* play) {
+    if (conveni->struct_class.action == aCNV_ACTION_OPEN_WAIT ||
+        conveni->struct_class.action == aCNV_ACTION_OPEN_DOOR) {
+        aCNV_setup_action(conveni, aCNV_ACTION_CLOSE_DOOR);
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

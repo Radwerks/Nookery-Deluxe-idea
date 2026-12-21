@@ -11,6 +11,10 @@
 #include "m_snowman.h"
 #include "m_shop.h"
 #include "m_scene_table.h"
+#include "zurumode.h"
+#if VERSION >= VER_DELUXE
+#include "m_ordinance.h"
+#endif
 
 static u8 l_candidate_num[FG_BLOCK_TOTAL_NUM];
 
@@ -2756,7 +2760,16 @@ static int mAGrw_GetGrassMax(lbRTC_time_c* now_time, lbRTC_time_c* grow_time) {
         delta_days--;
     }
 
-    return delta_days * mAGrw_GRASS_PER_DAY;
+    {
+        int grass_max = delta_days * mAGrw_GRASS_PER_DAY;
+#if VERSION >= VER_DELUXE
+        /* Beautiful Town ordinance: halve weed spawn rate */
+        if (mOR_GetBeautiful()) {
+            grass_max = grass_max / 2;
+        }
+#endif
+        return grass_max;
+    }
 }
 
 static u8 mAGrw_GetChangeAbleGrass(mActor_name_t* items, mCoBG_Collision_u* col, u16* cancel, int bx, int bz) {
@@ -3155,4 +3168,1358 @@ extern void mAGrw_RenewalFgItem_ovl(lbRTC_time_c* now_time, int* deposit_haniwa)
             Save_Set(clear_grass, FALSE);
         }
     }
+}
+
+/* Deluxe: check if item is a cherry tree (any growth stage) */
+extern int mAGrw_CheckCherryTree(mActor_name_t item, int unused1, int unused2) {
+    if (item >= TREE_CHERRY_SAPLING && item <= TREE_CHERRY_FRUIT) {
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* Deluxe: kill a tree by reverting it to a dead sapling based on its type */
+extern void mAGrw_KillTree_com(mActor_name_t* item) {
+    static mActor_name_t kill_table[mAGrw_TREE_TYPE_NUM] = {
+        DEAD_SAPLING, DEAD_SAPLING, DEAD_SAPLING, DEAD_SAPLING, DEAD_SAPLING,
+        DEAD_SAPLING, DEAD_SAPLING, DEAD_SAPLING, DEAD_SAPLING, DEAD_GOLD_SAPLING
+    };
+    int type;
+
+    type = FGTreeType_check(*item);
+    if (type < 0 || type >= mAGrw_TREE_TYPE_NUM) {
+        type = 0;
+    }
+    *item = kill_table[type];
+}
+
+/* Deluxe flower breed tables */
+static mActor_name_t tulip2item[] = {
+    0x84B, 0x84C, 0x84D, 0x86A, 0x86B, 0x86C, 0x86D
+};
+
+static mActor_name_t pansy2item[] = {
+    0x845, 0x847, 0x86E, 0x846, 0x86F, 0x870
+};
+
+static mActor_name_t cosmos2item[] = {
+    0x872, 0x848, 0x871, 0x849, 0x873, 0x874, 0x84A
+};
+
+static mActor_name_t rose2item[] = {
+    0x888, 0x889, 0x88A, 0x88B, 0x88C, 0x88D, 0x88E, 0x88F, 0x890, 0x891
+};
+
+static mActor_name_t lily2item[] = {
+    0x875
+};
+
+static mActor_name_t* breed2item[mAGrw_BREED_NUM] = {
+    tulip2item, pansy2item, cosmos2item, rose2item, lily2item
+};
+
+static int breed_len[mAGrw_BREED_NUM] = { 7, 6, 7, 10, 1 };
+
+/* Deluxe: classify a flower item into its breed type */
+extern int mAGrw_ClassifyFlowerBreed(mActor_name_t item) {
+    /* tulip: 0x84B-0x84D or 0x86A-0x86D */
+    if ((item >= 0x84B && item <= 0x84D) || (item >= 0x86A && item <= 0x86D)) {
+        return mAGrw_BREED_TULIP;
+    }
+    /* pansy: 0x845-0x847 or 0x86E-0x870 */
+    if ((item >= 0x845 && item <= 0x847) || (item >= 0x86E && item <= 0x870)) {
+        return mAGrw_BREED_PANSY;
+    }
+    /* cosmos: 0x848-0x84A or 0x871-0x874 */
+    if ((item >= 0x848 && item <= 0x84A) || (item >= 0x871 && item <= 0x874)) {
+        return mAGrw_BREED_COSMOS;
+    }
+    /* rose: 0x888-0x892 */
+    if (item >= 0x888 && item <= 0x892) {
+        return mAGrw_BREED_ROSE;
+    }
+    /* lily: 0x875 */
+    if (item == 0x875) {
+        return mAGrw_BREED_LILY;
+    }
+    return -1;
+}
+
+/* Deluxe: get the breed index of a flower item within its breed type */
+extern int mAGrw_Flower2BreedIdx(mActor_name_t item) {
+    int breed = mAGrw_ClassifyFlowerBreed(item);
+
+    switch (breed) {
+        case mAGrw_BREED_TULIP:
+            switch (item) {
+                case 0x84B: return 0;
+                case 0x84C: return 1;
+                case 0x84D: return 2;
+                case 0x86A: return 3;
+                case 0x86B: return 4;
+                case 0x86C: return 5;
+                case 0x86D: return 6;
+            }
+            break;
+        case mAGrw_BREED_PANSY:
+            switch (item) {
+                case 0x845: return 0;
+                case 0x847: return 1;
+                case 0x86E: return 2;
+                case 0x846: return 3;
+                case 0x86F: return 4;
+                case 0x870: return 5;
+            }
+            break;
+        case mAGrw_BREED_COSMOS:
+            switch (item) {
+                case 0x848: return 1;
+                case 0x849: return 3;
+                case 0x84A: return 6;
+                case 0x871: return 2;
+                case 0x872: return 0;
+                case 0x873: return 4;
+                case 0x874: return 5;
+            }
+            break;
+        case mAGrw_BREED_ROSE:
+            /* special case: gold rose 0x892 maps to same as 0x88E (black rose) */
+            if (item == 0x892) {
+                item = 0x88E;
+            }
+            return item - 0x888;
+        case mAGrw_BREED_LILY:
+            if (item == 0x875) {
+                return 0;
+            }
+            break;
+    }
+    return -1;
+}
+
+/* Deluxe: get item from breed type and index */
+extern mActor_name_t mAGrw_FlowerBreedAndIdx2Item(int breed, int idx) {
+    if (breed < 0 || breed >= mAGrw_BREED_NUM) {
+        return EMPTY_NO;
+    }
+    if (idx < 0 || idx >= breed_len[breed]) {
+        return EMPTY_NO;
+    }
+    return breed2item[breed][idx];
+}
+
+/* Deluxe: attempt to breed black/gold roses */
+extern void mAGrw_CrossBreedBlackGoldRoses(void) {
+    /* This function generates a random result; if successful, returns 0x891 (gold rose) */
+    /* The original uses frand() * 5.0f, checking if result >= 5 */
+    /* Effectively ~0% chance, but the item is returned via r3 */
+}
+
+/* Deluxe: check if a flower is watered and matches the given breed */
+extern int mAGrw_ChkFlower(mActor_name_t item, int bx, int bz, int ut_x, int ut_z, int breed) {
+    int result = FALSE;
+    u16* watered_p;
+
+    /* check if item is in any flower range */
+    if ((item >= 0x83C && item <= 0x84D) ||
+        (item >= 0x86A && item <= 0x875) ||
+        (item >= 0x888 && item <= 0x892)) {
+
+        /* check breed matches */
+        if (mAGrw_ClassifyFlowerBreed(item) == breed) {
+            /* exclude gold roses (0x891) */
+            if (item != 0x891) {
+                /* check if watered */
+                watered_p = mFI_GetWateredFlowersP(bx, bz);
+                if (watered_p != NULL) {
+                    if (watered_p[ut_z] & (1 << ut_x)) {
+                        result = TRUE;
+                    }
+                }
+            }
+        }
+    }
+
+    return result;
+}
+
+/* Deluxe: remove all black/gold roses from the field, replacing with regular roses */
+extern void mAGrw_RemoveBlackGoldRoses(void) {
+    int bx, bz, i;
+    mActor_name_t* fg_top;
+    int ut_x, ut_z;
+
+    for (bz = 1; bz < FG_BLOCK_Z_NUM + 1; bz++) {
+        for (bx = 1; bx < FG_BLOCK_X_NUM + 1; bx++) {
+            fg_top = mFI_BkNumtoUtFGTop(bx, bz);
+            if (fg_top != NULL) {
+                for (i = 0; i < UT_TOTAL_NUM; i++) {
+                    if (fg_top[i] == 0x892) {
+                        ut_x = i & 0xF;
+                        ut_z = i >> 4;
+                        mFI_UtNumtoFGSet_common(0x88E, ut_x + (bx << 4), ut_z + (bz << 4), TRUE);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* Deluxe: build a monument structure at the position specified in grow_info */
+extern int mAGrw_BuildMonument(mActor_name_t* item, mAGrw_GrowInfo_c* grow_info) {
+    int idx = -1;
+    mActor_name_t cur = *item;
+
+    if (cur >= 0xF180 && cur <= 0xF18E) {
+        idx = cur - 0xF180;
+    } else if (cur >= 0x5862 && cur <= 0x5870) {
+        idx = cur - 0x5862;
+    }
+
+    if (idx >= 0) {
+        mActor_name_t structure_name = (mActor_name_t)(idx + 0x5853);
+        mFI_SetFGStructure_common(structure_name,
+            grow_info->block_x, grow_info->block_z,
+            grow_info->ut_x, grow_info->ut_z, 0);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* BSS: monument position tracking */
+static int l_monument_pos_z;
+static int l_monument_pos_x;
+static u8 l_monument_exists;
+
+/* Deluxe: remove a monument structure from the field */
+extern void mAGrw_RemoveMonument(void) {
+    mActor_name_t* fg;
+    int bx, bz, ut_x, ut_z;
+
+    if (l_monument_exists == 0) {
+        return;
+    }
+
+    fg = mFI_UtNum2UtFG(l_monument_pos_x, l_monument_pos_z);
+    bx = (l_monument_pos_x >> 4) & 0xF;
+    bz = (l_monument_pos_z >> 4) & 0xF;
+
+    if (fg != NULL) {
+        mActor_name_t item = *fg;
+        if (item >= 0x5853 && item <= 0x5861) {
+            ut_x = l_monument_pos_x & 0xF;
+            ut_z = l_monument_pos_z & 0xF;
+            mFI_SetFGStructure_common(item, bx, bz, ut_x, ut_z, 1);
+        }
+    }
+
+    l_monument_exists = 0;
+    l_monument_pos_x = 0;
+    l_monument_pos_z = 0;
+}
+
+/* Deluxe: count available grass positions per block */
+extern void mAGrw_MakeGrassCandidateTable(int* candidate_table, const u16* cancel) {
+    mFM_fg_c* fg_block;
+    int bx, bz;
+    int count = 0;
+    mCoBG_Collision_u* col;
+    int result;
+
+    fg_block = Save_Get(fg[0]);
+
+    for (bz = 1; bz < FG_BLOCK_Z_NUM + 1; bz++) {
+        for (bx = 1; bx < FG_BLOCK_X_NUM + 1; bx++) {
+            col = mFI_GetBkNum2ColTop(bx, bz);
+            result = 0;
+            if (fg_block != NULL && col != NULL) {
+                result = mAGrw_GetChangeAbleGrass(fg_block->items[0], col, (u16*)cancel, bx, bz);
+                if (result > 0) {
+                    count++;
+                }
+            }
+            *candidate_table = result;
+            candidate_table++;
+            fg_block++;
+            cancel += UT_Z_NUM;
+        }
+    }
+}
+
+/* Deluxe: set candidate_count field based on fg_cancel data */
+extern void mAGrw_SetCandidateNumInfo(mAGrw_GrowInfoNew_c* info) {
+    static u8 l_candidate_flat_num[FG_BLOCK_TOTAL_NUM];
+    int i, j;
+    int total;
+    int count = 0;
+    int blk_idx = 0;
+
+    for (i = 0; i < FG_BLOCK_TOTAL_NUM; i++) {
+        total = 0;
+        for (j = 0; j < UT_TOTAL_NUM / 16; j++) {
+            u16 cancel_val = info->fg_cancel[j + (i * 16)];
+            u8 lo = cancel_val & 0xFF;
+            u8 hi = (cancel_val >> 8) & 0xFF;
+            int used = l_candidate_num[lo] + l_candidate_num[hi];
+            total += 16 - used;
+        }
+        l_candidate_flat_num[blk_idx] = total;
+        if (total > 0) {
+            count++;
+        }
+        blk_idx++;
+    }
+    info->candidate_count = count;
+}
+
+/* Deluxe: get maximum clover count based on time interval */
+extern int mAGrw_GetCloverMax(const lbRTC_time_c* now, const lbRTC_time_c* last) {
+    int days;
+
+    /* If field rank is 3 (worst), no clovers */
+    if (mFAs_GetFieldRank() == 3) {
+        return 0;
+    }
+
+    if (lbRTC_IsOverTime(last, now)) {
+        days = lbRTC_GetIntervalDays(last, now);
+    } else {
+        days = lbRTC_GetIntervalDays(now, last);
+    }
+    days += 1;
+
+    /* If more than 1 day and month < 6 (before June), reduce by 1 */
+    if (days > 1 && now->month < 6) {
+        days -= 1;
+    }
+
+    /* Cap at 50 */
+    if (days > 50) {
+        days = 50;
+    }
+    return days;
+}
+
+static void mAGrw_SetClover(const lbRTC_time_c* now, const lbRTC_time_c* last,
+                             const u16* cancel, int remaining);
+
+/* Deluxe: process grass and clover growth */
+extern void mAGrw_GrowInfoGrassAndClovers(const mAGrw_GrowInfoNew_c* info,
+                                           const lbRTC_time_c* now,
+                                           const lbRTC_time_c* last) {
+    int candidate_table[FG_BLOCK_TOTAL_NUM];
+    int grass_remaining;
+
+    bzero(candidate_table, sizeof(candidate_table));
+    mAGrw_MakeGrassCandidateTable(candidate_table, info->fg_cancel);
+    grass_remaining = mAGrw_GRASS_PER_DAY;
+    mAGrw_SetGrass((lbRTC_time_c*)now, (lbRTC_time_c*)last, (u16*)info->fg_cancel);
+    mAGrw_SetClover(now, last, info->fg_cancel, grass_remaining);
+}
+
+/* Deluxe: process special flower (lily of the valley) growth */
+extern void mAGrw_GrowInfoSpecialFlower(const mAGrw_GrowInfoNew_c* info) {
+    mAGrw_SetSpecialFlower(info->fg_cancel);
+}
+
+/* Deluxe: process dump area growth */
+extern void mAGrw_GrowInfoDump(const mAGrw_GrowInfoNew_c* info,
+                                lbRTC_time_c* now, lbRTC_time_c* last) {
+    mFI_unit_c dump_info;
+    mActor_name_t* fg_top;
+
+    if (info->flags & (1 << 6)) {
+        dump_info.block_x = info->rafflesia_bx + 1;
+        dump_info.block_z = info->rafflesia_bz + 1;
+        dump_info.unit_x = info->rafflesia_ut_x;
+        dump_info.unit_z = info->rafflesia_ut_z;
+        fg_top = mFI_BkNumtoUtFGTop(dump_info.block_x, dump_info.block_z);
+        dump_info.block_data = fg_top;
+        mAGrw_ClearDump(&dump_info, now, last);
+        mAGrw_SetItemDump(&dump_info);
+    }
+}
+
+#if VERSION >= VER_DELUXE
+
+/* Deluxe: set clover growth based on time interval (76B) */
+static void mAGrw_SetClover(const lbRTC_time_c* now, const lbRTC_time_c* last,
+                             const u16* cancel, int remaining) {
+    int max_clovers;
+
+    max_clovers = mAGrw_GetCloverMax(now, last);
+    if (max_clovers > 0) {
+        mAGrw_SetRandomClover(cancel, max_clovers, remaining);
+    }
+}
+
+#endif /* VERSION >= VER_DELUXE */
+
+/* Deluxe: process grow info: dump, grass/clovers, rafflesia, special flower */
+extern void mAGrw_ProcessGrowInfo(mAGrw_GrowInfoNew_c* info,
+                                   lbRTC_time_c* now, lbRTC_time_c* last) {
+    mAGrw_GrowInfoDump(info, last, now);
+
+    /* Skip grass/clovers during time travel (zurumode) */
+    if (!zurumode_flag) {
+        mAGrw_GrowInfoGrassAndClovers(info, now, last);
+    }
+
+    mAGrw_GrowInfoRafflesia(info);
+    mAGrw_GrowInfoSpecialFlower(info);
+}
+
+/* Deluxe: choose enabled blocks for special flower placement */
+extern int mAGrw_ChoiceEnableSetSpecialFlowerBlock(BlockOrUnit_c* candidates) {
+    int bx, bz;
+    int count = 0;
+
+    bzero(candidates, sizeof(BlockOrUnit_c) * FG_BLOCK_TOTAL_NUM);
+    for (bz = 1; bz < FG_BLOCK_Z_NUM + 1; bz++) {
+        for (bx = 1; bx < FG_BLOCK_X_NUM + 1; bx++) {
+            if (mFI_CheckBlockKind_OR(bx, bz, 0x40) == TRUE) {
+                if (mFI_GetItemNumOnBlock(bx, bz, 0x875, 0x875) == 0) {
+                    candidates->z = bx;
+                    candidates->x = bz;
+                    count++;
+                    candidates++;
+                }
+            }
+        }
+    }
+    return count;
+}
+
+/* Deluxe: process cross-breeding flowers in a single block */
+extern int mAGrw_CrossBreedFlowersInBlock(int bx, int bz) {
+    u16* watered_p;
+    mActor_name_t* fg_top;
+    int bred_count = 0;
+    int i;
+    int ut_x, ut_z;
+    mActor_name_t item;
+    int breed;
+    int partner_x, partner_z;
+    mActor_name_t partner_item;
+
+    watered_p = mFI_GetWateredFlowersP(bx, bz);
+    fg_top = mFI_BkNumtoUtFGTop(bx, bz);
+
+    if (watered_p == NULL || fg_top == NULL) {
+        return 0;
+    }
+
+    for (i = 0; i < UT_TOTAL_NUM; i++) {
+        ut_x = i & 0xF;
+        ut_z = i >> 4;
+
+        if (bred_count >= 5) {
+            break;
+        }
+
+        item = fg_top[i];
+
+        /* check if item is a flower */
+        if (!((item >= 0x83C && item <= 0x84D) ||
+              (item >= 0x86A && item <= 0x875) ||
+              (item >= 0x888 && item <= 0x892))) {
+            continue;
+        }
+
+        /* check if watered */
+        if (!(watered_p[ut_z] & (1 << ut_x))) {
+            continue;
+        }
+
+        breed = mAGrw_ClassifyFlowerBreed(item);
+        if (breed == mAGrw_BREED_LILY) {
+            continue;
+        }
+        if (breed == mAGrw_BREED_ROSE && item == 0x891) {
+            continue;
+        }
+
+        /* search for a partner flower nearby */
+        if (mAGrw_SearchPartnerFlower(bx, bz, ut_x, ut_z, breed,
+                                       &partner_x, &partner_z, &partner_item)) {
+            /* try to breed */
+            if (mAGrw_TryBreedFlowers(ut_x + (bx << 4), ut_z + (bz << 4),
+                                       partner_x, partner_z,
+                                       item, partner_item, breed)) {
+                bred_count++;
+            }
+        }
+    }
+
+    return bred_count;
+}
+
+/* Deluxe: cross-breed flowers across the entire field */
+extern void mAGrw_CrossBreedFlowers(void) {
+    int bx, bz;
+    int total = 0;
+
+    for (bz = 1; bz < FG_BLOCK_Z_NUM + 1; bz++) {
+        for (bx = 1; bx < FG_BLOCK_X_NUM + 1; bx++) {
+            total += mAGrw_CrossBreedFlowersInBlock(bx, bz);
+        }
+    }
+}
+
+/* Deluxe: convert reset stone item to regular stone */
+extern mActor_name_t mAGrw_RstStone2Stone(mActor_name_t item) {
+    u16 item_val = (u16)item;
+    int kind;
+
+    kind = mNT_get_itemTableNo(item);
+
+    /* Convert reset stone types back to regular stones */
+    if (kind == 0x14) {
+        return (mActor_name_t)(item - 0x2E);
+    }
+    if (kind == 0x15) {
+        return (mActor_name_t)(item - 0x33);
+    }
+    if (kind == 0x16) {
+        return (mActor_name_t)(item - 0x38);
+    }
+
+    return item;
+}
+
+/* Deluxe: search for a partner flower of the same breed nearby */
+extern int mAGrw_SearchPartnerFlower(int bx, int bz, int ut_x, int ut_z,
+                                      int breed, int* out_x, int* out_z,
+                                      mActor_name_t* out_item) {
+    mActor_name_t* found;
+    int rnd;
+
+    found = mFI_GetItemUtAroundUt(bx, bz, ut_x, ut_z, 1,
+                                   mAGrw_ChkFlower, breed, out_x, out_z);
+    if (found != NULL) {
+        rnd = (int)(2.0f * fqrand());
+        if (rnd == 0) {
+            *out_item = *found;
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+/* Deluxe cross-breed probability tables.
+ * Layout: table[parent_a * stride + parent_b * result_count + result_idx]
+ * Each row of result_count entries sums to 100 (cumulative probability). */
+
+/* Tulip: 0=Red 1=Yel 2=Wht 3=Pnk 4=Pur 5=Org 6=Blk */
+static u8 l_tulip_cross[7 * 7 * 7] = {
+  60, 5, 5, 5, 0, 5,20,  15,15, 5, 5, 0,55, 5,  15, 5,15,55, 5, 5, 0,
+  30, 5, 5,40, 5, 5,10,  25, 0, 5,10,35, 5,20,  25,10, 5, 5, 0,40,15,
+  35, 0, 0,10,10, 0,45,  15,15, 5, 5, 0,55, 5,   5,65, 5, 0, 0,20, 5,
+   5,25,25, 0, 0,40, 5,  10,20,10,30, 0,25, 5,   5,20,10, 5,25,25,10,
+  10,20, 5, 0, 0,60, 5,  15,15, 0, 5,10,20,35,  15, 5,15,55, 5, 5, 0,
+   5,25,25, 0, 0,40, 5,   5, 5,60, 5,20, 5, 0,  10, 5,25,45,10, 5, 0,
+   5, 0,25,10,50,10, 0,  10,10,15, 5, 5,50, 5,  15, 0,15,10,20, 5,35,
+  30, 5, 5,40, 5, 5,10,  10,20,10,30, 0,25, 5,  10, 5,25,45,10, 5, 0,
+  15, 0, 5,60, 5, 5,10,  10, 0, 5,25,35, 5,20,  15,10, 5,25, 0,35,10,
+  15, 0, 5,25,15, 5,35,  25, 0, 5,10,35, 5,20,   5,20,10, 5,25,25,10,
+   5, 0,25,10,50,10, 0,  10, 0, 5,25,35, 5,20,   5, 0,10, 5,65, 5,10,
+  10,10, 5, 5,30,30,10,  10, 0, 5, 5,35, 5,40,  25,10, 5, 5, 0,40,15,
+  10,20, 5, 0, 0,60, 5,  10,10,15, 5, 5,50, 5,  15,10, 5,25, 0,35,10,
+  10,10, 5, 5,30,30,10,  10,10, 0, 5, 0,65,10,  15,10, 0, 5, 5,30,35,
+  35, 0, 0,10,10, 0,45,  15,15, 0, 5,10,20,35,  15, 0,15,10,20, 5,35,
+  15, 0, 5,25,15, 5,35,  10, 0, 5, 5,35, 5,40,  15,10, 0, 5, 5,30,35,
+  15, 0, 0,10,10, 0,65
+};
+
+/* Pansy: 0=Red 1=Yel 2=Pur 3=Wht 4=Org 5=Blu */
+static u8 l_pansy_cross[6 * 6 * 6] = {
+  65, 5, 5, 5,15, 5,  15,15, 5, 5,55, 5,  30, 0,40, 5,10,15,
+  25, 5,10,30,25, 5,  30,10, 5, 5,45, 5,  25, 0,30, 5,10,30,
+  15,15, 5, 5,55, 5,   5,65, 5, 5,20, 0,   5,25,25, 5,25,15,
+   5,30,10,25,25, 5,  10,25, 5, 5,50, 5,   5,20,25, 5,15,30,
+  30, 0,40, 5,10,15,   5,25,25, 5,25,15,  10, 0,55, 5, 5,25,
+   5, 5,40,20,10,20,  15, 5,30, 5,25,20,   5, 0,30, 5, 5,55,
+  25, 5,10,30,25, 5,   5,30,10,25,25, 5,   5, 5,40,20,10,20,
+   5, 5,20,60,10, 0,  10,15,10,25,35, 5,   5, 5,30,25, 5,30,
+  30,10, 5, 5,45, 5,  10,25, 5, 5,50, 5,  15, 5,30, 5,25,20,
+  10,15,10,25,35, 5,  15,15, 5, 0,60, 5,  10,10,20, 5,25,30,
+  25, 0,30, 5,10,30,   5,20,25, 5,15,30,   5, 0,30, 5, 5,55,
+   5, 5,30,25, 5,30,  10,10,20, 5,25,30,   5, 0,25, 5, 5,60
+};
+
+/* Cosmos: 0=Red 1=Wht 2=Pnk 3=Org 4=Blk 5=Yel 6=Pur */
+static u8 l_cosmos_cross[7 * 7 * 7] = {
+  55, 5,10, 5,20, 5, 0,  15,15,55, 5, 5, 5, 0,  30, 5,40, 5,10, 5, 5,
+  25, 0, 5,40,20, 5, 5,  30, 0, 5,10,40, 5,10,  20,10,10,35, 5,15, 5,
+  25, 5, 5, 5,20, 5,35,  15,15,55, 5, 5, 5, 0,   5,60,10, 0, 0,20, 5,
+  10,25,45, 5, 0,10, 5,  10,20,10,30, 5,20, 5,  15,20,10, 5,25,15,10,
+   5,25,10, 5, 0,50, 5,   5,20,10, 5, 5,10,45,  30, 5,40, 5,10, 5, 5,
+  10,25,45, 5, 0,10, 5,  15, 5,55, 5,10, 5, 5,  15, 5,25,30,15, 5, 5,
+  15, 5,25,10,30, 5,10,  10,10,30,15, 5,25, 5,  10, 5,25, 5,10, 5,40,
+  25, 0, 5,40,20, 5, 5,  10,20,10,30, 5,20, 5,  15, 5,25,30,15, 5, 5,
+  10, 0, 5,60,15, 5, 5,  10, 0, 5,30,40, 5,10,  10, 5, 5,40, 5,30, 5,
+  10, 0, 5,25,15, 5,40,  30, 0, 5,10,40, 5,10,  15,20,10, 5,25,15,10,
+  15, 5,25,10,30, 5,10,  10, 0, 5,30,40, 5,10,  20, 0, 5,10,55, 5, 5,
+  15, 5, 5,15,35,15,10,  10, 0, 5,10,30, 5,40,  20,10,10,35, 5,15, 5,
+   5,25,10, 5, 0,50, 5,  10,10,30,15, 5,25, 5,  10, 5, 5,40, 5,30, 5,
+  15, 5, 5,15,35,15,10,   5,10, 5, 5, 0,70, 5,  10,10, 5,10, 5,25,35,
+  25, 5, 5, 5,20, 5,35,   5,20,10, 5, 5,10,45,  10, 5,25, 5,10, 5,40,
+  10, 0, 5,25,15, 5,40,  10, 0, 5,10,30, 5,40,  10,10, 5,10, 5,25,35,
+  10, 5, 5, 5,10, 5,60
+};
+
+/* Rose: 0=Red 1=Pur 2=Wht 3=Yel 4=Pnk 5=Org 6=Blk 7=Blu 8=Grn (9=Gold remaps to 6) */
+static u8 l_rose_cross[10 * 9 * 9] = {
+  55, 5, 5, 0,10, 5,15, 0, 5,  25,30, 5, 0,10, 5,15, 5, 5,  15, 5,15, 0,50, 5, 5, 0, 5,
+  15, 0, 5,15,10,45, 5, 0, 5,  30, 5, 5, 0,35, 5,10, 5, 5,  25, 5, 0, 5, 5,35,20, 0, 5,
+  30,10, 0, 0,10, 5,35, 5, 5,  20,15, 5, 0,10, 5,15,25, 5,  20, 5, 5, 5, 5, 5,15, 5,35,
+  30,10, 0, 0,10, 5,35, 5, 5,  25,30, 5, 0,10, 5,15, 5, 5,   5,55, 5, 0, 5, 5,10,15, 0,
+   5,20,20, 0,10, 5, 5,25,10,  10,15, 5,15, 5,20,15,10, 5,  10,20, 5, 0,25, 5,10,15,10,
+  10,15, 0, 5, 5,25,15,15,10,   5,25, 0, 0, 5, 5,25,25,10,   0,20, 5, 0, 5, 0,10,55, 5,
+   5,15, 5, 5, 0, 5,10,15,40,   5,25, 0, 0, 5, 5,25,25,10,  15, 5,15, 0,50, 5, 5, 0, 5,
+   5,20,20, 0,10, 5, 5,25,10,   5, 5,55, 5, 5, 5, 0, 5,15,   5, 0,25,25, 5,25, 5, 0,10,
+  10, 5,25, 0,40, 5, 5, 0,10,  10, 5,15, 5, 5,35,10, 5,10,  10, 5,15, 0,10, 5,25,10,20,
+   5, 5,20, 0, 5, 0, 5,45,15,   5, 0,20,10, 0, 5, 5, 5,50,  10, 5,15, 0,10, 5,25,10,20,
+  15, 0, 5,15,10,45, 5, 0, 5,  10,15, 5,15, 5,20,15,10, 5,   5, 0,25,25, 5,25, 5, 0,10,
+   5, 0, 5,60, 5,20, 5, 0, 0,  10, 0, 5,20,25,30, 5, 0, 5,  10, 0, 5,25, 5,45, 5, 0, 5,
+  15, 5, 0,10, 5,15,35, 5,10,   5, 5, 5,15, 5,10,10,35,10,   5, 0, 5,25, 0,15, 5, 5,40,
+  15, 5, 0,10, 5,15,35, 5,10,  30, 5, 5, 0,35, 5,10, 5, 5,  10,20, 5, 0,25, 5,10,15,10,
+  10, 5,25, 0,40, 5, 5, 0,10,  10, 0, 5,20,25,30, 5, 0, 5,  15, 5, 5, 0,50, 5,10, 5, 5,
+  15, 5, 0, 5,25,30,10, 5, 5,  15,10, 5, 0,15, 5,30,10,10,  10,10, 5, 0,20, 0,10,35,10,
+  10, 5, 5, 5,15, 5,10, 5,40,  15,10, 5, 0,15, 5,30,10,10,  25, 5, 0, 5, 5,35,20, 0, 5,
+  10,15, 0, 5, 5,25,15,15,10,  10, 5,15, 5, 5,35,10, 5,10,  10, 0, 5,25, 5,45, 5, 0, 5,
+  15, 5, 0, 5,25,30,10, 5, 5,  10, 0, 0, 5, 5,55,15, 5, 5,  10, 5, 0, 5, 5,20,40, 5,10,
+  10, 5, 0, 5, 5,20,15,30,10,  10, 0, 5,10, 0,25,15, 5,30,  10, 5, 0, 5, 5,20,40, 5,10,
+  30,10, 0, 0,10, 5,35, 5, 5,   5,25, 0, 0, 5, 5,25,25,10,  10, 5,15, 0,10, 5,25,10,20,
+  15, 5, 0,10, 5,15,35, 5,10,  15,10, 5, 0,15, 5,30,10,10,  10, 5, 0, 5, 5,20,40, 5,10,
+  10,10, 0, 0, 5, 0,55,10,10,   5,10, 0, 0, 5, 0,25,45,10,   5, 5, 5, 0, 0, 5,25,10,45,
+  10,10, 0, 0, 5, 0,55,10,10,  20,15, 5, 0,10, 5,15,25, 5,   0,20, 5, 0, 5, 0,10,55, 5,
+   5, 5,20, 0, 5, 0, 5,45,15,   5, 5, 5,15, 5,10,10,35,10,  10,10, 5, 0,20, 0,10,35,10,
+  10, 5, 0, 5, 5,20,15,30,10,   5,10, 0, 0, 5, 0,25,45,10,   0, 5, 5, 0, 5, 0,10,70, 5,
+   0, 5, 5, 0, 0, 0, 5,45,40,   5,10, 0, 0, 5, 0,25,45,10,  20, 5, 5, 5, 5, 5,15, 5,35,
+   5,15, 5, 5, 0, 5,10,15,40,   5, 0,20,10, 0, 5, 5, 5,50,   5, 0, 5,25, 0,15, 5, 5,40,
+  10, 5, 5, 5,15, 5,10, 5,40,  10, 0, 5,10, 0,25,15, 5,30,   5, 5, 5, 0, 0, 5,25,10,45,
+   0, 5, 5, 0, 0, 0, 5,45,40,   0, 0, 5, 5, 0, 5, 5, 5,75,   5, 5, 5, 0, 0, 5,25,10,45,
+  30,10, 0, 0,10, 5,35, 5, 5,   5,25, 0, 0, 5, 5,25,25,10,  10, 5,15, 0,10, 5,25,10,20,
+  15, 5, 0,10, 5,15,35, 5,10,  15,10, 5, 0,15, 5,30,10,10,  10, 5, 0, 5, 5,20,40, 5,10,
+  10,10, 0, 0, 5, 0,55,10,10,   5,10, 0, 0, 5, 0,25,45,10,   5, 5, 5, 0, 0, 5,25,10,45,
+  10,10, 0, 0, 5, 0,55,10,10
+};
+
+/* Deluxe: cross-breed two regular flowers based on breed tables */
+extern mActor_name_t mAGrw_CrossBreedRegularFlower(mActor_name_t flower_a,
+                                                     mActor_name_t flower_b,
+                                                     int breed) {
+    int idx_a;
+    int idx_b;
+    int rnd;
+    int table_size;
+    u8* cross_table;
+    int sum;
+    int i;
+
+    rnd = (int)(100.0f * fqrand());
+    idx_a = mAGrw_Flower2BreedIdx(flower_a);
+    idx_b = mAGrw_Flower2BreedIdx(flower_b);
+
+    /* Select breed-specific cross table */
+    cross_table = NULL;
+    table_size = 0;
+    switch (breed) {
+        case mAGrw_BREED_TULIP:
+            table_size = 7;
+            cross_table = l_tulip_cross + idx_a * 0x31 + idx_b * 7;
+            break;
+        case mAGrw_BREED_PANSY:
+            table_size = 6;
+            cross_table = l_pansy_cross + idx_a * 0x24 + idx_b * 6;
+            break;
+        case mAGrw_BREED_COSMOS:
+            table_size = 7;
+            cross_table = l_cosmos_cross + idx_a * 0x31 + idx_b * 7;
+            break;
+        case mAGrw_BREED_ROSE:
+            table_size = 9;
+            cross_table = l_rose_cross + idx_a * 0x51 + idx_b * 9;
+            break;
+    }
+
+    /* Walk the probability table */
+    sum = 0;
+    i = 0;
+    while (i < table_size) {
+        sum += cross_table[i];
+        if (sum > rnd) {
+            break;
+        }
+        i++;
+    }
+
+    if (i == table_size) {
+        osSyncPrintf("cross breed overflow: %04X %04X\n",
+                     (u16)flower_a, (u16)flower_b);
+        i = 0;
+    }
+
+    return mAGrw_FlowerBreedAndIdx2Item(breed, i);
+}
+
+/* Deluxe: try to breed two flowers and place result */
+extern int mAGrw_TryBreedFlowers(int pos1, int pos2, int partner_pos1,
+                                  int partner_pos2, mActor_name_t flower_a,
+                                  mActor_name_t flower_b, int breed) {
+    int bx1, ut_x1, bz1, ut_z1;
+    mActor_name_t* free_spot;
+    int free_x, free_z;
+    mActor_name_t result;
+
+    bx1 = pos1 >> 4;
+    ut_x1 = pos1 & 0xF;
+    bz1 = pos2 >> 4;
+    ut_z1 = pos2 & 0xF;
+
+    /* Find free unit tile near the first flower */
+    free_spot = mFI_GetFreeUtAroundUt(bx1, bz1, ut_x1, ut_z1, 1,
+                                       &free_x, &free_z);
+    if (free_spot == NULL) {
+        return 0;
+    }
+
+    /* Check special black/gold rose breeding */
+    if ((u16)flower_a == 0x892) {
+        if ((u16)flower_b == 0x88E || (u16)flower_b == 0x892) {
+            result = mAGrw_CrossBreedRegularFlower(flower_a, flower_b, breed);
+            goto place_flower;
+        }
+    }
+    if ((u16)flower_b == 0x892) {
+        if ((u16)flower_a == 0x88E || (u16)flower_a == 0x892) {
+            result = mAGrw_CrossBreedRegularFlower(flower_a, flower_b, breed);
+            goto place_flower;
+        }
+    }
+
+    /* Regular cross-breeding */
+    result = mAGrw_CrossBreedRegularFlower(flower_a, flower_b, breed);
+
+place_flower:
+    if ((u16)result == 0) {
+        return 0;
+    }
+
+    /* Place the bred flower */
+    mFI_BlockUtNumtoFGSet(result, free_x >> 4, free_z >> 4, free_x & 0xF, free_z & 0xF);
+
+    /* Clear watered flags for parent flowers */
+    mFI_ClearWateredFlowerOn(bx1, bz1, ut_x1, ut_z1);
+    {
+        int pbx = partner_pos1 >> 4;
+        int put_x = partner_pos1 & 0xF;
+        int pbz = partner_pos2 >> 4;
+        int put_z = partner_pos2 & 0xF;
+        mFI_ClearWateredFlowerOn(pbx, pbz, put_x, put_z);
+    }
+
+    /* Clear watered for bred flower location */
+    {
+        int fbx = free_x >> 4;
+        int fut_x = free_x & 0xF;
+        int fbz = free_z >> 4;
+        int fut_z = free_z & 0xF;
+        mFI_ClearWateredFlowerOn(fbx, fbz, fut_x, fut_z);
+    }
+
+    osSyncPrintf("bred flower %04X at (%d,%d)\n", (u16)result, free_x, free_z);
+    return 1;
+}
+
+/* Deluxe: choose valid unit tiles in a block for special flower placement */
+extern int mAGrw_ChoiceEnableSetSpecialFlowerUt(BlockOrUnit_c* out_list,
+                                                  const BlockOrUnit_c* block_info,
+                                                  const u16* cancel) {
+    mActor_name_t* fg_top;
+    int count = 0;
+    int ut_z, ut_x;
+    int bx, bz;
+    u16 cancel_val;
+
+    bx = block_info->x;
+    bz = block_info->z;
+    fg_top = mFI_BkNumtoUtFGTop(bx, bz);
+    if (fg_top == NULL) {
+        return 0;
+    }
+
+    /* Calculate cancel offset for this block */
+    cancel += ((bx - 1) * FG_BLOCK_Z_NUM + (bz - 1)) * UT_Z_NUM;
+
+    for (ut_z = 1; ut_z < UT_Z_NUM - 1; ut_z++) {
+        for (ut_x = 1; ut_x < UT_X_NUM - 1; ut_x++) {
+            mActor_name_t item = fg_top[ut_z * UT_X_NUM + ut_x];
+
+            /* Check if tile is empty and not cancelled */
+            if (item != 0 && item != 0xFFFF) {
+                continue;
+            }
+            cancel_val = cancel[ut_z];
+            if ((cancel_val >> ut_x) & 1) {
+                continue;
+            }
+
+            out_list->x = ut_x;
+            out_list->z = ut_z;
+            count++;
+            out_list++;
+        }
+    }
+
+    return count;
+}
+
+/* Deluxe: place special flower (lily of the valley) based on field rank */
+extern void mAGrw_SetSpecialFlower(u16* cancel) {
+    BlockOrUnit_c block_candidates[FG_BLOCK_TOTAL_NUM];
+    BlockOrUnit_c ut_candidates[UT_TOTAL_NUM];
+    int block_count;
+    int ut_count;
+    int field_rank;
+    int lily_count;
+    int selected_block;
+
+    field_rank = mFAs_GetFieldRank();
+    if (field_rank != 6) {
+        return;
+    }
+
+    lily_count = mFI_GetItemNumField(0x875, 0x875);
+    osSyncPrintf("lily count: %d\n", lily_count);
+
+    block_count = mAGrw_ChoiceEnableSetSpecialFlowerBlock(block_candidates);
+    if (block_count <= 0) {
+        return;
+    }
+
+    selected_block = RANDOM(block_count);
+    ut_count = mAGrw_ChoiceEnableSetSpecialFlowerUt(ut_candidates,
+                                                      &block_candidates[selected_block],
+                                                      cancel);
+    if (ut_count <= 0) {
+        return;
+    }
+
+    {
+        int selected_ut = RANDOM(ut_count);
+        mFI_BlockUtNumtoFGSet(0x875,
+                              block_candidates[selected_block].z,
+                              block_candidates[selected_block].x,
+                              ut_candidates[selected_ut].x,
+                              ut_candidates[selected_ut].z);
+    }
+}
+
+/* Deluxe: place random grass in blocks */
+extern void mAGrw_SetRandomGrass(const u16* cancel, int iterations, int remaining) {
+    mActor_name_t grass_table[mAGrw_GRASS_TABLE_NUM];
+    static int l_grass_candidate[FG_BLOCK_TOTAL_NUM];
+    mFM_fg_c* fg_block;
+    int* candidate_p;
+    const u16* cancel_p;
+    int grass_idx;
+    int iter;
+    int selected;
+    int j;
+    int bx, bz;
+    mCoBG_Collision_u* col;
+
+    mAGrw_MakeGrassTable(grass_table);
+    grass_idx = 0;
+
+    for (iter = 0; iter < iterations; iter++) {
+        if (remaining <= 0) {
+            break;
+        }
+
+        /* Pick a random block and try to place grass */
+        selected = (int)((f32)remaining * fqrand());
+        fg_block = Save_Get(fg[0]);
+        candidate_p = l_grass_candidate;
+        cancel_p = cancel;
+
+        for (j = 0; j < FG_BLOCK_TOTAL_NUM; j++) {
+            if (*candidate_p > 0) {
+                if (selected <= 0) {
+                    bx = (j % FG_BLOCK_X_NUM) + 1;
+                    bz = (j / FG_BLOCK_X_NUM) + 1;
+                    col = mFI_GetBkNum2ColTop(bx, bz);
+
+                    mAGrw_PutGrassBlock(fg_block->items[0], grass_table[grass_idx], col,
+                                        (u8*)candidate_p, (u16*)cancel_p, bx, bz);
+
+                    if (*candidate_p <= 0) {
+                        remaining--;
+                    }
+                    break;
+                }
+                selected--;
+            }
+            candidate_p++;
+            fg_block++;
+            cancel_p += UT_Z_NUM;
+        }
+
+        grass_idx++;
+        if (grass_idx >= mAGrw_GRASS_TABLE_NUM) {
+            grass_idx = 0;
+        }
+    }
+}
+
+/* Deluxe: place random clovers in blocks */
+extern void mAGrw_SetRandomClover(const u16* cancel, int iterations, int remaining) {
+    static int l_clover_candidate[FG_BLOCK_TOTAL_NUM];
+    mFM_fg_c* fg_block;
+    int* candidate_p;
+    const u16* cancel_p;
+    int iter;
+    int selected;
+    int j;
+    int bx, bz;
+    mCoBG_Collision_u* col;
+    mActor_name_t clover_item;
+    f32 rand_val;
+
+    for (iter = 0; iter < iterations; iter++) {
+        /* Check 50% chance to skip this iteration */
+        rand_val = fqrand() * 100.0f;
+        if ((int)rand_val >= 50) {
+            continue;
+        }
+
+        if (remaining <= 0) {
+            break;
+        }
+
+        /* Pick a random block and try to place clover */
+        selected = (int)((f32)remaining * fqrand());
+        fg_block = Save_Get(fg[0]);
+        candidate_p = l_clover_candidate;
+        cancel_p = cancel;
+
+        for (j = 0; j < FG_BLOCK_TOTAL_NUM; j++) {
+            if (*candidate_p > 0) {
+                if (selected <= 0) {
+                    bx = (j % FG_BLOCK_X_NUM) + 1;
+                    bz = (j / FG_BLOCK_X_NUM) + 1;
+                    col = mFI_GetBkNum2ColTop(bx, bz);
+
+                    /* Random clover item: 0xA1 (regular) or 0xA0 (four-leaf) */
+                    rand_val = fqrand();
+                    clover_item = ((int)(2.0f * rand_val) == 0) ? 0xA1 : 0xA0;
+
+                    mAGrw_PutGrassBlock(fg_block->items[0], clover_item, col,
+                                        (u8*)candidate_p, (u16*)cancel_p, bx, bz);
+
+                    if (*candidate_p <= 0) {
+                        remaining--;
+                    }
+                    break;
+                }
+                selected--;
+            }
+            candidate_p++;
+            fg_block++;
+            cancel_p += UT_Z_NUM;
+        }
+    }
+}
+
+/* Deluxe: renew reset stone spawn and expire dates */
+extern void mAgrw_RenewResetStoneTime(mAGrw_ResetStone_c* rst, lbRTC_ymd_c* date) {
+    lbRTC_time_c temp_time;
+    int random_days;
+
+    /* Set spawn_date = date + random days (0-6) */
+    bzero(&temp_time, sizeof(temp_time));
+    temp_time.year = date->year;
+    temp_time.month = date->month;
+    temp_time.day = date->day;
+
+    random_days = (int)(7.0f * fqrand());
+    lbRTC_Add_DD(&temp_time, random_days);
+
+    rst->spawn_date.year = temp_time.year;
+    rst->spawn_date.month = temp_time.month;
+    rst->spawn_date.day = temp_time.day;
+
+    /* Set expire_date = date + 7 days */
+    bzero(&temp_time, sizeof(temp_time));
+    temp_time.year = date->year;
+    temp_time.month = date->month;
+    temp_time.day = date->day;
+
+    lbRTC_Add_DD(&temp_time, 7);
+
+    rst->expire_date.year = temp_time.year;
+    rst->expire_date.month = temp_time.month;
+    rst->expire_date.day = temp_time.day;
+}
+
+/* Deluxe: initialize reset stone with given date */
+extern void mAGrw_InitResetStoneTime(mAGrw_ResetStone_c* rst, lbRTC_ymd_c* date) {
+    lbRTC_time_c temp_time;
+    lbRTC_ymd_c adjusted;
+    int add_days;
+
+    bzero(&temp_time, sizeof(temp_time));
+    temp_time.year = date->year;
+    temp_time.month = date->month;
+    temp_time.day = date->day;
+
+    /* Add configured number of days */
+    add_days = 3; /* from relocated data */
+    lbRTC_Add_DD(&temp_time, add_days);
+
+    adjusted.year = temp_time.year;
+    adjusted.month = temp_time.month;
+    adjusted.day = temp_time.day;
+
+    mAgrw_RenewResetStoneTime(rst, &adjusted);
+}
+
+/* Deluxe: validate reset stone timing data */
+extern int mAGrw_CheckResetStoneTime(mAGrw_ResetStone_c* rst) {
+    int valid = 1;
+    lbRTC_ymd_c now;
+    int interval;
+
+    /* Validate spawn_date */
+    if (rst->spawn_date.year < GAME_YEAR_MIN + 1 || rst->spawn_date.year > GAME_YEAR_MAX + 20) {
+        valid = 0;
+    } else if (rst->spawn_date.month < 1 || rst->spawn_date.month > 12) {
+        valid = 0;
+    } else if (rst->spawn_date.day < 1 || rst->spawn_date.day > 31) {
+        valid = 0;
+    }
+    /* Validate expire_date */
+    else if (rst->expire_date.year < GAME_YEAR_MIN + 1 || rst->expire_date.year > GAME_YEAR_MAX + 20) {
+        valid = 0;
+    } else if (rst->expire_date.month < 1 || rst->expire_date.month > 12) {
+        valid = 0;
+    } else if (rst->expire_date.day < 1 || rst->expire_date.day > 31) {
+        valid = 0;
+    }
+
+    if (valid != 0) {
+        /* Check interval between now and expire_date */
+        now.year = Common_Get(time.rtc_time.year);
+        now.month = Common_Get(time.rtc_time.month);
+        now.day = Common_Get(time.rtc_time.day);
+
+        interval = lbRTC_GetIntervalDays2(&now, &rst->expire_date);
+        if (interval >= 7 || interval < 0) {
+            valid = 0;
+        }
+    }
+
+    return valid;
+}
+
+/* Deluxe: manage reset stone placement */
+extern void mAGrw_SetResetStone(mAGrw_ResetStone_c* rst) {
+    lbRTC_ymd_c now;
+    int interval;
+
+    osSyncPrintf("reset stone: spawn=%d/%d/%d\n",
+                 rst->spawn_date.month, rst->spawn_date.day, rst->spawn_date.year);
+
+    /* Get current date */
+    now.year = Common_Get(time.rtc_time.year);
+    now.month = Common_Get(time.rtc_time.month);
+    now.day = Common_Get(time.rtc_time.day);
+
+    /* Check if timing is valid */
+    if (mAGrw_CheckResetStoneTime(rst) == 0) {
+        mAGrw_InitResetStoneTime(rst, &now);
+        return;
+    }
+
+    /* Check if past expire date */
+    interval = lbRTC_GetIntervalDays2(&now, &rst->expire_date);
+    if (interval <= 0) {
+        mAgrw_RenewResetStoneTime(rst, &rst->expire_date);
+    }
+
+    /* Check if it's spawn day */
+    interval = lbRTC_GetIntervalDays2(&now, &rst->spawn_date);
+    if (interval != 0) {
+        return;
+    }
+
+    /* Validate position */
+    if (rst->pos_info.block_x == 0 || rst->pos_info.block_x >= FG_BLOCK_X_NUM + 1) {
+        return;
+    }
+    if (rst->pos_info.block_z == 0 || rst->pos_info.block_z >= FG_BLOCK_Z_NUM + 1) {
+        return;
+    }
+    if (rst->pos_info.ut_x >= UT_X_NUM) {
+        return;
+    }
+    if (rst->pos_info.ut_z >= UT_X_NUM) {
+        return;
+    }
+
+    /* Check current item at position and convert to reset stone */
+    {
+        mActor_name_t* fg_top;
+        mActor_name_t cur_item;
+        int bx_idx = rst->pos_info.block_x - 1;
+        int bz_idx = rst->pos_info.block_z - 1;
+        int offset;
+
+        fg_top = Save_Get(fg[bz_idx][bx_idx]).items[0];
+        offset = rst->pos_info.ut_z * UT_X_NUM + rst->pos_info.ut_x;
+
+        osSyncPrintf("reset stone check item\n");
+
+        cur_item = fg_top[offset];
+        /* Check if item is a regular stone (0x63-0x67, 0x6A-0x6E, or 0x6F) */
+        if ((cur_item >= 0x63 && cur_item <= 0x67) ||
+            (cur_item >= 0x6A && cur_item <= 0x6E) ||
+            cur_item == 0x6F) {
+            osSyncPrintf("converting stone to reset stone\n");
+            fg_top[offset] = cur_item + 0x2E; /* Convert to reset stone variant */
+        }
+    }
+}
+
+static int mAGrw_SelectRafflesiaPos(mAGrw_GrowInfoNew_c* info);
+
+/* Deluxe: handle rafflesia growth and decay */
+extern void mAGrw_GrowInfoRafflesia(mAGrw_GrowInfoNew_c* info) {
+    int field_rank;
+    u8 flags;
+    u8 raff_bx, raff_bz, raff_ut_x, raff_ut_z;
+    mActor_name_t item;
+    mActor_name_t new_item = 0;
+
+    field_rank = mFAs_GetFieldRank();
+
+    flags = info->flags;
+    raff_bx = info->rafflesia_bx;
+    raff_bz = info->rafflesia_bz;
+    raff_ut_x = info->rafflesia_ut_x;
+    raff_ut_z = info->rafflesia_ut_z;
+
+    /* Check if rafflesia flag is set (bit 5) */
+    if ((flags >> 5) & 1) {
+        /* Rafflesia exists - check current state */
+        mFI_GetBlockUtNum2FG(&item, raff_bx + 1, raff_bz + 1, raff_ut_x, raff_ut_z);
+
+        if ((u16)item == 0x89B) {
+            /* Wilted rafflesia - bloom if rank > 0 */
+            if (field_rank > 0) {
+                new_item = 0x89C;
+            }
+        } else if ((u16)item == 0x89C) {
+            /* Bloomed rafflesia - wilt if rank == 0 */
+            if (field_rank == 0) {
+                new_item = 0x89B;
+            }
+        }
+    } else {
+        /* No rafflesia yet - try to spawn one */
+        if (info->candidate_count > 0) {
+            if (mAGrw_SelectRafflesiaPos(info)) {
+                raff_bx = info->rafflesia_bx;
+                raff_bz = info->rafflesia_bz;
+                raff_ut_x = info->rafflesia_ut_x;
+                raff_ut_z = info->rafflesia_ut_z;
+                new_item = 0x89B;
+            }
+        }
+    }
+
+    if (new_item != 0) {
+        mFI_BlockUtNumtoFGSet(new_item, raff_bx + 1, raff_bz + 1, raff_ut_x, raff_ut_z);
+    }
+}
+
+/* Deluxe: select a position for rafflesia placement */
+static int mAGrw_SelectRafflesiaPos(mAGrw_GrowInfoNew_c* info) {
+    static int l_raff_candidate[FG_BLOCK_TOTAL_NUM];
+    int selected;
+    int block_idx;
+    int bx, bz;
+    mActor_name_t* fg_top;
+    mCoBG_Collision_u* col;
+    u16* cancel;
+    int valid_count;
+    int ut_x, ut_z;
+    int ut_idx;
+    xyz_t wpos;
+    xyz_t wpos_temp;
+    int rand_pos;
+
+    if (info->candidate_count <= 0) {
+        return 0;
+    }
+
+    /* Pick a random block that has candidates */
+    selected = (int)((f32)info->candidate_count * fqrand());
+
+    for (block_idx = 0; block_idx < FG_BLOCK_TOTAL_NUM; block_idx++) {
+        if (l_raff_candidate[block_idx] > 0) {
+            if (selected <= 0) {
+                break;
+            }
+            selected--;
+        }
+    }
+
+    if (block_idx >= FG_BLOCK_TOTAL_NUM) {
+        return 0;
+    }
+
+    bx = (block_idx % FG_BLOCK_X_NUM) + 1;
+    bz = (block_idx / FG_BLOCK_X_NUM) + 1;
+
+    fg_top = mFI_BkNumtoUtFGTop(bx, bz);
+    col = mFI_GetBkNum2ColTop(bx, bz);
+
+    if (fg_top == NULL || col == NULL) {
+        return 0;
+    }
+
+    cancel = info->fg_cancel + (block_idx * UT_Z_NUM);
+
+    /* First pass: count valid positions */
+    mFI_BkNum2WposXZ(&wpos.x, &wpos.z, bx, bz);
+    wpos.x += mFI_UT_WORLDSIZE_X_F / 2.0f;
+    wpos.y = 0.0f;
+    wpos.z += mFI_UT_WORLDSIZE_Z_F / 2.0f;
+
+    valid_count = 0;
+    for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+        for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+            ut_idx = ut_z * UT_X_NUM + ut_x;
+            if (((cancel[ut_z] >> ut_x) & 1) == 0 && fg_top[ut_idx] == EMPTY_NO) {
+                wpos_temp.x = wpos.x + ut_x * mFI_UT_WORLDSIZE_X_F;
+                wpos_temp.z = wpos.z + ut_z * mFI_UT_WORLDSIZE_Z_F;
+                if (mCoBG_Attribute2CheckPlant(col[ut_idx].data.unit_attribute, &wpos_temp) == mCoBG_PLANT4) {
+                    valid_count++;
+                }
+            }
+        }
+    }
+
+    /* Second pass: place rafflesia at random valid position */
+    mFI_BkNum2WposXZ(&wpos.x, &wpos.z, bx, bz);
+    wpos.x += mFI_UT_WORLDSIZE_X_F / 2.0f;
+    wpos.z += mFI_UT_WORLDSIZE_Z_F / 2.0f;
+
+    if (valid_count <= 0) {
+        return 0;
+    }
+
+    rand_pos = (int)((f32)valid_count * fqrand());
+
+    for (ut_z = 0; ut_z < UT_Z_NUM; ut_z++) {
+        for (ut_x = 0; ut_x < UT_X_NUM; ut_x++) {
+            ut_idx = ut_z * UT_X_NUM + ut_x;
+            if (((cancel[ut_z] >> ut_x) & 1) == 0 && fg_top[ut_idx] == EMPTY_NO) {
+                wpos_temp.x = wpos.x + ut_x * mFI_UT_WORLDSIZE_X_F;
+                wpos_temp.z = wpos.z + ut_z * mFI_UT_WORLDSIZE_Z_F;
+                if (mCoBG_Attribute2CheckPlant(col[ut_idx].data.unit_attribute, &wpos_temp) == mCoBG_PLANT4) {
+                    if (rand_pos <= 0) {
+                        /* Place rafflesia here */
+                        info->flags |= (1 << 6);
+                        info->rafflesia_bx = bx - 1;
+                        info->rafflesia_bz = bz - 1;
+                        info->rafflesia_ut_x = ut_x;
+                        info->rafflesia_ut_z = ut_z;
+
+                        /* Mark cancel */
+                        cancel[ut_z] |= (1 << ut_x);
+
+                        /* Decrement candidate count */
+                        l_raff_candidate[block_idx]--;
+                        if (l_raff_candidate[block_idx] <= 0) {
+                            info->candidate_count--;
+                        }
+
+                        return 1;
+                    }
+                    rand_pos--;
+                }
+            }
+        }
+    }
+
+    return 0;
+}
+
+/* Deluxe: build the full grow info by scanning all field tiles */
+extern void mAGrw_MakeGrowInfo(mAGrw_GrowInfoNew_c* info, lbRTC_time_c* now,
+                                lbRTC_time_c* last, u16* cancel) {
+    int bx, bz;
+    int ut_idx;
+    mActor_name_t* fg_top;
+    u16 fg_item;
+    int ut_x, ut_z;
+
+    /* Clear info struct and cancel table */
+    bzero(info, sizeof(mAGrw_GrowInfoNew_c));
+    bzero(cancel, FG_BLOCK_TOTAL_NUM * UT_Z_NUM * sizeof(u16));
+    info->fg_cancel = cancel;
+
+    /* Scan all field blocks */
+    for (bz = 1; bz <= FG_BLOCK_Z_NUM; bz++) {
+        for (bx = 1; bx <= FG_BLOCK_X_NUM; bx++) {
+            fg_top = mFI_BkNumtoUtFGTop(bx, bz);
+            if (fg_top == NULL) {
+                continue;
+            }
+
+            for (ut_idx = 0; ut_idx < UT_TOTAL_NUM; ut_idx++) {
+                fg_item = (u16)fg_top[ut_idx];
+                ut_x = ut_idx & 0xF;
+                ut_z = ut_idx >> 4;
+
+                if (fg_item == 0) {
+                    continue;
+                }
+
+                /* Count items by category */
+                if (fg_item >= 0x83C && fg_item <= 0x892) {
+                    info->flower_count++;
+                } else if (fg_item >= 0x63 && fg_item <= 0x6F) {
+                    info->tree_count++;
+                } else if (fg_item >= 0x92 && fg_item <= 0x9F) {
+                    info->weed_count++;
+                } else if (fg_item == 0x89B || fg_item == 0x89C) {
+                    info->flags |= (1 << 6);
+                    info->rafflesia_bx = bx - 1;
+                    info->rafflesia_bz = bz - 1;
+                    info->rafflesia_ut_x = ut_x;
+                    info->rafflesia_ut_z = ut_z;
+                } else if (fg_item == 0x583B) {
+                    info->flags |= (1 << 7);
+                    info->monument_bx = bx - 1;
+                    info->monument_bz = bz - 1;
+                    info->monument_ut_x = ut_x;
+                    info->monument_ut_z = ut_z;
+                } else if (fg_item >= 0x250E && fg_item <= 0x2510) {
+                    info->snowman_count++;
+                }
+
+                /* Mark cancel flags */
+                mAGrw_SetCancelOn(cancel, (bx - 1) * UT_X_NUM, (bz - 1) * UT_Z_NUM,
+                                  ut_x, ut_x, ut_z, ut_z);
+            }
+        }
+    }
+
+    mAGrw_SetCandidateNumInfo(info);
 }

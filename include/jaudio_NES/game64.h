@@ -77,6 +77,8 @@ extern u8 Na_CheckNeosBoot();
 extern void Na_Museum(u8 museumType);
 extern int Na_GetSoundFrameCounter();
 extern void Na_kazagurumaLevel(f32 kazagurumaSpeed);
+extern u8 Na_GetSceneMode(void);
+extern void Na_FtrInstSeqRestart(void);
 
 // __declspec(weak) extern int OSAttention(const char* msg, ...) {
 //     va_list marker;

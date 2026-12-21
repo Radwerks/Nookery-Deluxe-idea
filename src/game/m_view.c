@@ -6,6 +6,26 @@
 #include "sys_matrix.h"
 #include "libultra/libultra.h"
 
+#if VERSION >= VER_DELUXE
+/* Compute the effective aspect ratio for projection matrices.
+ * In widescreen mode, multiply the base 4:3 ratio by 4/3 to get 16:9. */
+static f32 get_aspect_ratio(f32 width, f32 height) {
+    f32 base = width / height;
+    if (widescreen_enabled) {
+        return base * WIDESCREEN_ASPECT_SCALE;
+    }
+    return base;
+}
+
+/* Compute effective half-width for orthographic projections. */
+static f32 get_ortho_half_width(void) {
+    if (widescreen_enabled) {
+        return (f32)SCREEN_WIDTH_WIDE / 2.0f;
+    }
+    return (f32)ScreenWidth / 2.0f;
+}
+#endif /* VER_DELUXE */
+
 static void set_viewport(Vp* viewport, rect* screen_rect) {
   int width = screen_rect->r - screen_rect->l;
   int height = screen_rect->bottom - screen_rect->top;
@@ -23,11 +43,14 @@ static void set_viewport(Vp* viewport, rect* screen_rect) {
 
 extern void initView(View* view, GRAPH* graph) {
   view->graph = graph;
-  
+
   view->screen.top = 0;
   view->screen.bottom = SCREEN_HEIGHT;
   view->screen.l = 0;
   view->screen.r = SCREEN_WIDTH;
+  /* Note: screen.r stays at 320 even in widescreen. The widescreen effect is
+   * achieved by adjusting the projection aspect ratio, not the viewport size.
+   * The GC EFB is always 640x480; Dolphin stretches the output to 16:9. */
 
   view->fovY = 20.0f;
   view->near = 200.0f;
@@ -247,14 +270,24 @@ extern int showPerspectiveView(View* view) {
   /* update perspective matrix */
   mtx = GRAPH_ALLOC_TYPE(g, N64Mtx, 1);
   view->p_projection = mtx;
-  guPerspective(
-    mtx,
-    &view->normal,
-    view->fovY,
-    (f32)(view->screen.r - view->screen.l) / (f32)(view->screen.bottom - view->screen.top),
-    view->near, view->far,
-    view->scale
-  );
+  {
+#if VERSION >= VER_DELUXE
+    f32 aspect = get_aspect_ratio(
+      (f32)(view->screen.r - view->screen.l),
+      (f32)(view->screen.bottom - view->screen.top)
+    );
+#else
+    f32 aspect = (f32)(view->screen.r - view->screen.l) / (f32)(view->screen.bottom - view->screen.top);
+#endif
+    guPerspective(
+      mtx,
+      &view->normal,
+      view->fovY,
+      aspect,
+      view->near, view->far,
+      view->scale
+    );
+  }
 
   view->mtx_projection = *mtx;
 
@@ -334,14 +367,23 @@ extern int showOrthoView(View* view) {
   mtx = GRAPH_ALLOC_TYPE(g, N64Mtx, 1);
   view->p_projection = mtx;
 
-  guOrtho(
-    mtx,
-    -(f32)ScreenWidth / 2.0f, (f32)ScreenWidth / 2.0f,
-    -(f32)ScreenHeight / 2.0f, (f32)ScreenHeight / 2.0f,
-    view->near,
-    view->far,
-    view->scale
-  );
+  {
+#if VERSION >= VER_DELUXE
+    f32 half_w = get_ortho_half_width();
+#else
+    f32 half_w = (f32)ScreenWidth / 2.0f;
+#endif
+    f32 half_h = (f32)ScreenHeight / 2.0f;
+
+    guOrtho(
+      mtx,
+      -half_w, half_w,
+      -half_h, half_h,
+      view->near,
+      view->far,
+      view->scale
+    );
+  }
 
   view->mtx_projection = *mtx;
 
@@ -388,12 +430,15 @@ extern int showView1(View* view, int flag_mask, Gfx** gfx_p) {
   
   if (flag_mask & VIEW_UPDATE_ORTHOGRAPHIC) {
     N64Mtx* m = GRAPH_ALLOC_TYPE(g, N64Mtx, 1);
+    /* Nookery's renderer applies widescreen itself, so keep the 4:3 projection here */
+    f32 half_w = (f32)ScreenWidth / 2.0f;
+    f32 half_h = (f32)ScreenHeight / 2.0f;
 
     view->p_projection = m;
     guOrtho(
       m,
-      -(f32)ScreenWidth / 2.0f, (f32)ScreenWidth / 2.0f,
-      -(f32)ScreenHeight / 2.0f, (f32)ScreenHeight / 2.0f,
+      -half_w, half_w,
+      -half_h, half_h,
       view->near,
       view->far,
       view->scale
@@ -404,13 +449,14 @@ extern int showView1(View* view, int flag_mask, Gfx** gfx_p) {
   }
   else if (flag_mask & (VIEW_UPDATE_SCISSOR | VIEW_UPDATE_PERSPECTIVE)) {
     N64Mtx* m = GRAPH_ALLOC_TYPE(g, N64Mtx, 1);
+    f32 aspect = (f32)(view->screen.r - view->screen.l) / (f32)(view->screen.bottom - view->screen.top);
 
     view->p_projection = m;
     guPerspective(
       m,
       &view->normal,
       view->fovY,
-      (f32)(view->screen.r - view->screen.l) / (f32)(view->screen.bottom - view->screen.top),
+      aspect,
       view->near, view->far,
       view->scale
     );

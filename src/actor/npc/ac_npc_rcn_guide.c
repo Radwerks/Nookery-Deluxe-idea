@@ -160,3 +160,23 @@ static void aNRG_actor_draw(ACTOR* actorx, GAME* game) {
 #include "../src/actor/npc/ac_npc_rcn_guide_move.c_inc"
 #include "../src/actor/npc/ac_npc_rcn_guide_talk.c_inc"
 #include "../src/actor/npc/ac_npc_rcn_guide_schedule.c_inc"
+
+#if VERSION >= VER_DELUXE
+extern void aNRG_demo_talk_finished_proc(NPC_RCN_GUIDE_ACTOR* rcn_guide, GAME_PLAY* play) {
+    ACTOR* actorx = &rcn_guide->npc_class.actor_class;
+
+    (*rcn_guide->talk_proc)(rcn_guide, play);
+
+    if (mDemo_Check(mDemo_TYPE_SPEAK, actorx) == FALSE && mDemo_Check(mDemo_TYPE_TALK, actorx) == FALSE) {
+        aNRG_setup_think_proc(rcn_guide, play, rcn_guide->next_think_idx);
+
+        if (Common_Get(clip).demo_clip != NULL && Common_Get(clip).demo_clip->type == mDemo_CLIP_TYPE_INTRO_DEMO) {
+            INTRO_DEMO_ACTOR* intro_demo = (INTRO_DEMO_ACTOR*)Common_Get(clip).demo_clip->demo_class;
+
+            if (intro_demo != NULL) {
+                intro_demo->talk_flag = FALSE;
+            }
+        }
+    }
+}
+#endif /* VERSION >= VER_DELUXE */

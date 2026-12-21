@@ -72,6 +72,13 @@ static void aFLAG_actor_ct(ACTOR* actor, GAME* game) {
     flag->action = 32;
     flag->arg1_f = 132.5f;
 
+#if VERSION >= VER_DELUXE
+    /* Town flag: mark via arg2 so draw/move can distinguish from island flag */
+    if (Common_Get(field_type) == mFI_FIELDTYPE_FG) {
+        flag->arg2 = 1;
+    }
+#endif
+
     cKF_SkeletonInfo_R_ct(&flag->keyframe, skl[isWinter], ani[isWinter], flag->work_area, flag->morph_area);
     cKF_SkeletonInfo_R_init_standard_repeat(&flag->keyframe, ani[isWinter], NULL);
     cKF_SkeletonInfo_R_play(&flag->keyframe);
@@ -182,6 +189,10 @@ static void aFLAG_menu_end_wait(STRUCTURE_ACTOR* flag, GAME_PLAY* game_play) {
 
             sAdo_OngenTrgStart(0x461, &flag->actor_class.world.position);
 
+#if VERSION >= VER_DELUXE
+            if (flag->arg2 == 0) /* island flag only */
+#endif
+
             mISL_SetNowPlayerAction(4);
         }
 
@@ -210,6 +221,36 @@ static void aFLAG_up(STRUCTURE_ACTOR* flag, GAME_PLAY* game_play) {
     third_point_frame = 70.0f;
     second_point_frame = 55.0f;
     first_point_frame = 15.0f;
+
+#if VERSION < VER_DELUXE
+    if (REGADDR(NMREG, 0) != 0) {
+        starting_x = REGADDR(NMREG, 0);
+    }
+
+    if (REGADDR(NMREG, 1) != 0) {
+        ending_x = REGADDR(NMREG, 1);
+    }
+
+    if (REGADDR(NMREG, 2) != 0) {
+        middle_x = REGADDR(NMREG, 2);
+    }
+
+    if (REGADDR(NMREG, 3) != 0) {
+        ending_frame = REGADDR(NMREG, 3);
+    }
+
+    if (REGADDR(NMREG, 4) != 0) {
+        second_point_frame = REGADDR(NMREG, 4);
+    }
+
+    if (REGADDR(NMREG, 5) != 0) {
+        first_point_frame = REGADDR(NMREG, 5);
+    }
+
+    if (REGADDR(NMREG, 6) != 0) {
+        third_point_frame = REGADDR(NMREG, 6);
+    }
+#endif
 
     if (REGADDR(NMREG, 0) != 0) {
         starting_x = REGADDR(NMREG, 0);
@@ -296,6 +337,24 @@ static void aFLAG_down(STRUCTURE_ACTOR* flag, GAME_PLAY* game_play) {
         ending_frame = 40.0f;
         midpoint_frame = 16.0f;
 
+#if VERSION < VER_DELUXE
+        if (REGADDR(NMREG, 0) != 0) {
+            starting_x = REGADDR(NMREG, 0);
+        }
+
+        if (REGADDR(NMREG, 1) != 0) {
+            ending_x = REGADDR(NMREG, 1);
+        }
+
+        if (REGADDR(NMREG, 7) != 0) {
+            ending_frame = REGADDR(NMREG, 7);
+        }
+
+        if (REGADDR(NMREG, 8) != 0) {
+            midpoint_frame = REGADDR(NMREG, 8);
+        }
+#endif
+
         if (REGADDR(NMREG, 0) != 0) {
             starting_x = REGADDR(NMREG, 0);
         }
@@ -351,6 +410,11 @@ static void aFLAG_setup_action(STRUCTURE_ACTOR* flag, int action) {
 static void aFLAG_actor_move(ACTOR* actor, GAME* game) {
     STRUCTURE_ACTOR* flag;
     f32 wind_power;
+
+#if VERSION < VER_DELUXE
+    s16 wind_angle;
+#endif
+
     s16 wind_angle;
 
     flag = (STRUCTURE_ACTOR*)actor;
@@ -358,6 +422,11 @@ static void aFLAG_actor_move(ACTOR* actor, GAME* game) {
     wind_power = mEnv_GetWindPowerF();
     flag->arg0_f = wind_power;
     flag->keyframe.frame_control.speed = flag->arg0_f * 0.5f + 0.5f;
+
+#if VERSION < VER_DELUXE
+    wind_angle = mEnv_GetWindAngleS();
+    flag->arg2_f = wind_angle;
+#endif
 
     wind_angle = mEnv_GetWindAngleS();
     flag->arg2_f = wind_angle;
@@ -382,6 +451,12 @@ static int aFLAG_before_draw(GAME* game, cKF_SkeletonInfo_R_c* keyframe, int joi
 
     return TRUE;
 }
+
+#if VERSION >= VER_DELUXE
+extern u8* aFLAG_get_design_p(STRUCTURE_ACTOR* flag) {
+    return (u8*)Save_GetPointer(island.flag_design.design);
+}
+#endif /* VERSION >= VER_DELUXE */
 
 static void aFLAG_actor_draw(ACTOR* actor, GAME* game) {
     GRAPH* graph;
