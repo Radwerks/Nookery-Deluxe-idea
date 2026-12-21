@@ -36,6 +36,8 @@ jobs:
   build-windows:
     name: Build Windows (MSVC ${{matrix.arch}})
     runs-on: windows-latest
+    permissions:
+      contents: write # to publish the zip as a GitHub Release
 
     strategy:
       fail-fast: false
@@ -75,6 +77,23 @@ jobs:
           path: build/Nookery-*.zip
           archive: false
           if-no-files-found: error
+
+      - name: Publish release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="Nookery-Deluxe-windows-${{matrix.arch}}.zip"
+          cp build/Nookery-*-windows-${{matrix.arch}}.zip "$zip"
+          tag="build-${{ github.run_number }}"
+          if gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            gh release upload "$tag" "$zip" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$tag" "$zip" --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+              --title "Nookery Deluxe (Windows) build ${{ github.run_number }}" \
+              --notes "Windows x64 build of ${{ github.sha }}. Extract the zip, run Nookery.exe and select your USA (GAFE01) Animal Crossing disc image, not the Deluxe ISO."
+          fi
 
       - name: Rename debug symbols
         working-directory: build/install

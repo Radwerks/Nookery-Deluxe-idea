@@ -14,7 +14,7 @@ This is Nookery with the Animal Crossing Deluxe content ported in from
 [ACGC-Deluxe-PC-Port](https://github.com/imcynic/ACGC-Deluxe-PC-Port). Use the regular
 USA disc image above, not the Deluxe ISO: the Deluxe changes are built into the program.
 
-- Windows builds come from this repository's GitHub Actions (Actions tab → latest run → Artifacts).
+- Download the Windows build from this repository's [Releases](../../releases/latest) page (`Nookery-Deluxe-windows-x86_64.zip`).
 - Existing Nookery and Dolphin saves load, and saves made here still open in regular Nookery.
 - "Skip Intro Chores" is under Settings → Gameplay.
 - Known gaps: monuments are invisible and the new Deluxe furniture is not available, because
