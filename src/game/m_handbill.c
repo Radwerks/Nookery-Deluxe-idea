@@ -896,7 +896,7 @@ extern void mHandbill_Get_MsgOfTheWeekDataAddressAndSize(int idx, u32* addr, u32
  * as needed.
  */
 extern void mHandbill_Load_BbsMsgOfTheWeekFromRom(void) {
-    static u8 motw_buf[263] ATTRIBUTE_ALIGN(32);
+    ATTRIBUTE_ALIGN(32) static u8 motw_buf[263];
     u32 motw_addr;
     u32 motw_size;
     int idx;

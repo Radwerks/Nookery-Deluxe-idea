@@ -658,7 +658,7 @@ static const mMP_StructureInfoEntry_c structure_info[STRUCTURE_INFO_NUM] = {
 #if VERSION >= VER_DELUXE
 /* CI4 32x32 texture = 512 bytes per block */
 #define MAP_PREVIEW_TEX_SIZE 512
-static u8 block_preview_textures[FG_BLOCK_TOTAL_NUM * MAP_PREVIEW_TEX_SIZE] ATTRIBUTE_ALIGN(32);
+ATTRIBUTE_ALIGN(32) static u8 block_preview_textures[FG_BLOCK_TOTAL_NUM * MAP_PREVIEW_TEX_SIZE];
 #endif
 
 #if VERSION >= VER_DELUXE
@@ -684,7 +684,7 @@ enum {
 };
 
 /* RGB5A3 colors for preview palette */
-static u16 preview_pal_colors[16] ATTRIBUTE_ALIGN(32) = {
+ATTRIBUTE_ALIGN(32) static u16 preview_pal_colors[16] = {
     0x0000, /* 0:  transparent */
     0xC3B0, /* 1:  bright green (grass) */
     0x9E87, /* 2:  dark green */

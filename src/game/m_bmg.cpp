@@ -15,7 +15,7 @@ static const char sBMGMagicString[] = "MESGbmg1";
 const char* BMGHeader::MAGIC = sBMGMagicString;
 
 /* 128-byte aligned buffer for ARAM reads */
-static u8 bmg_read_buf[128] ATTRIBUTE_ALIGN(32);
+ATTRIBUTE_ALIGN(32) static u8 bmg_read_buf[128];
 
 /* Global list of open BMG files */
 static JGadget::TLinkList(BinaryMessage) sBMGList;

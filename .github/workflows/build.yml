@@ -62,7 +62,8 @@ jobs:
         run: cmake --preset x-windows-ci
 
       - name: Build
-        run: cmake --build --preset x-windows-ci
+        # -k 0: keep compiling after an error so one run reports every failing file
+        run: cmake --build --preset x-windows-ci -- -k 0
 
       - name: Package
         working-directory: build/install
