@@ -365,6 +365,21 @@ extern int mFI_CheckBeforeScenePerpetual();
 extern void mFI_ChangeClimate_ForEventNotice();
 extern void mFI_PullTanukiPathTrees();
 
+/* Deluxe additions (m_field_info.c). These return pointers, so they must be declared
+ * before use: an implicit declaration would truncate the result on 64-bit builds. */
+extern mActor_name_t* mFI_Wpos2BkandUtNuminBlock_ref(int* bx, int* bz, int* ut_x, int* ut_z, xyz_t* wpos);
+extern mActor_name_t* mFI_BkNum2UtFGTop_field(int bx, int bz);
+extern int mFI_CountItemInBlock(int bx, int bz, int (*check_proc)(mActor_name_t));
+#if VERSION >= VER_DELUXE
+extern u16* mFI_GetWateredFlowersP(int bx, int bz);
+extern void mFI_SetWateredFlowerOn(int bx, int bz, int ut_x, int ut_z);
+extern void mFI_ClearWateredFlowerOn(int bx, int bz, int ut_x, int ut_z);
+extern mActor_name_t* mFI_GetItemUtAroundUt(int bx, int bz, int ut_x, int ut_z, int range,
+                                             int (*check_proc)(mActor_name_t, int, int, int, int, int), int param,
+                                             int* out_x, int* out_z);
+extern mActor_name_t* mFI_GetFreeUtAroundUt(int bx, int bz, int ut_x, int ut_z, int range, int* out_x, int* out_z);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

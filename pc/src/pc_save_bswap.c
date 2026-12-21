@@ -861,6 +861,9 @@ static void swap_Private(Private_c* prv, pc_bswap_dir_t dir, int legacy) {
     swap16(&prv->birthday_present_npc);
     swap32(&prv->soncho_trophy_field1);
     swap_lbRTC_ymd(&prv->ecard_letter_data.letter_send_date);
+#if VERSION >= VER_DELUXE
+    swap32(&prv->shopping_card_spend_sum); /* Deluxe, stored in previously unused bytes */
+#endif
 }
 
 
@@ -1022,6 +1025,16 @@ static void pc_save_bswap_impl(Save_t* save, pc_bswap_dir_t dir, int legacy) {
     swap64((u64*)&save->travel_hard_time);
 
     swap_lbRTC_time(&save->saved_auto_nwrite_time);
+
+#if VERSION >= VER_DELUXE
+    /* Deluxe fields, appended after the GameCube Save_t layout */
+    swap32((u32*)&save->monument_pos1);
+    swap32((u32*)&save->monument_pos2);
+    swap16_array(&save->watered_flowers[0][0], FG_BLOCK_X_NUM * FG_BLOCK_Z_NUM * UT_Z_NUM);
+    swap16_array(&save->kabu_price_new.daily_price[0][0], lbRTC_WEEKDAYS_MAX * 2);
+    swap_lbRTC_ymd(&save->kabu_price_new.update_date);
+    swap16_array(&save->dlx_storage_item[0][0], PLAYER_NUM * mPr_STORAGE_SLOT_COUNT);
+#endif
 }
 
 void pc_save_bswap(Save_t* save, pc_bswap_dir_t dir) {

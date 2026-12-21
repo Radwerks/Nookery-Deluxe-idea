@@ -594,7 +594,7 @@ extern void banti_64_draw(GAME_PLAY* play) {
 
     GRAPH* graph;
     int poly_render;
-    Mtx* m;
+    N64Mtx* m;
     int alpha;
     int is_pm;
     int now_hour, next_hour;
@@ -614,7 +614,7 @@ extern void banti_64_draw(GAME_PLAY* play) {
     graph = play->game.graph;
     poly_render = 0;
 
-    m = (Mtx*)GRAPH_ALLOC(graph, sizeof(Mtx));
+    m = (N64Mtx*)GRAPH_ALLOC(graph, sizeof(N64Mtx));
 
     if (play->submenu.process_status != mSM_PROCESS_WAIT && play->submenu.mode > 2) {
         poly_render = 1;

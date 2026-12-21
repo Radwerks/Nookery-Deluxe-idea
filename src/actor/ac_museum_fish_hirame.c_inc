@@ -145,7 +145,7 @@ BOOL mfish_hirame_before_disp(GAME* game, cKF_SkeletonInfo_R_c* keyframe, int jo
 
 void mfish_hirame_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game) {
     mfish_keyframe_c* skele;
-    Mtx* mtxp;
+    N64Mtx* mtxp;
 
     skele = &actor->kf;
     if (game->frame_counter & 1) {

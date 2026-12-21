@@ -23,7 +23,7 @@ static void aOlsMushCloset01_mv(FTR_ACTOR* ftr_actor, ACTOR* my_room_actor, GAME
 
 static void aOlsMushCloset01_dw(FTR_ACTOR* ftr_actor, ACTOR* my_room_actor, GAME* game, u8* data) {
     cKF_SkeletonInfo_R_c* keyframe;
-    Mtx* mtx;
+    N64Mtx* mtx;
 
     keyframe = &ftr_actor->keyframe;
     mtx = ftr_actor->skeleton_mtx[game->frame_counter & 1];

@@ -557,7 +557,7 @@ extern Animal_c* mNpc_GetRace2AnimalP(u8 race, int skip);
 extern int mNpc_GetAnimal2Name(u8* dst, Animal_c* animal);
 extern int mNpc_GetLooks2Name_idx(u8* dst, u8 looks);
 extern int mNpc_GetRace2Name_idx(u8* dst, u8 race);
-extern int mNpc_GetAnimalMemoryForPID(Animal_c* animal, PersonalID_c* pid);
+extern Anmmem_c* mNpc_GetAnimalMemoryForPID(Animal_c* animal, PersonalID_c* pid);
 extern int mNpc_CheckSickAnimal(AnmPersonalID_c* anm_id);
 extern int mNpc_GetSickAnimalIdx_com(animal_sick_info_c* sick);
 extern int mNpc_GetSickAnimalIdx();

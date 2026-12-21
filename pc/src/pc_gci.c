@@ -39,7 +39,19 @@ _Static_assert(sizeof(mQst_errand_c) == 0x58, "mQst_errand_c disk layout changed
 _Static_assert(sizeof(mQst_contest_c) == 0x28, "mQst_contest_c disk layout changed");
 _Static_assert(sizeof(Private_c) == 0x2440, "Private_c disk layout changed");
 _Static_assert(offsetof(Save_t, land_info) == 0x9120, "Save_t.land_info disk offset changed");
+#if VERSION >= VER_DELUXE
+/* Deluxe keeps the GameCube layout and only appends fields after the last vanilla field,
+ * inside the sector padding of Save, so existing saves load and stay readable by vanilla builds. */
+_Static_assert(offsetof(Save_t, saved_auto_nwrite_time) == 0x241A0, "Save_t vanilla tail moved");
+_Static_assert(offsetof(Save_t, monument_pos1) == 0x242B0, "Deluxe Save_t fields moved");
+_Static_assert(offsetof(Save_t, kabu_price_new) == 0x2467C, "Deluxe Save_t fields moved");
+_Static_assert(offsetof(Save_t, dlx_storage_item) == 0x246A0, "Deluxe Save_t fields moved");
+_Static_assert(offsetof(Save_t, dlx_skin_tone_locked) == 0x24808, "Deluxe Save_t fields moved");
+_Static_assert(sizeof(Save_t) == 0x24820, "Deluxe Save_t layout changed");
+_Static_assert(sizeof(Save) == 0x26000, "Save no longer fills the same memory card sectors");
+#else
 _Static_assert(sizeof(Save_t) == 0x242A0, "Save_t disk layout changed");
+#endif
 _Static_assert(sizeof(Save) == 0x26000, "Save disk layout changed");
 _Static_assert(sizeof(mCD_keep_original_c) == 0xCCA0, "mCD_keep_original_c disk layout changed");
 _Static_assert(sizeof(mCD_keep_mail_c) == 0xBAC0, "mCD_keep_mail_c disk layout changed");

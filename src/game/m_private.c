@@ -128,7 +128,44 @@ extern void mPr_ClearAnimalMemory(mPr_animal_memory_c* memory) {
     mLd_ClearLandName(memory->land_name);
 }
 
+#if VERSION >= VER_DELUXE
+/* Deluxe per-player data is stored at the end of Save_t (see m_private.h). */
+static int mPr_GetSavePlayerSlot(Private_c* priv) {
+    Private_c* base = Save_Get(private_data);
+
+    if (priv >= base && priv < base + PLAYER_NUM) {
+        return (int)(priv - base);
+    }
+
+    return -1; /* e.g. a visitor from another town: not part of this town's save */
+}
+
+extern mActor_name_t* mPr_GetStorageItems(Private_c* priv) {
+    static mActor_name_t visitor_storage[mPr_STORAGE_SLOT_COUNT]; /* not saved */
+    int slot = mPr_GetSavePlayerSlot(priv);
+
+    return slot >= 0 ? Save_Get(dlx_storage_item)[slot] : visitor_storage;
+}
+
+extern u8* mPr_GetSkinToneLockedP(Private_c* priv) {
+    static u8 visitor_skin_tone_locked; /* not saved */
+    int slot = mPr_GetSavePlayerSlot(priv);
+
+    return slot >= 0 ? &Save_Get(dlx_skin_tone_locked)[slot] : &visitor_skin_tone_locked;
+}
+#endif
+
 extern void mPr_ClearPrivateInfo(Private_c* private_info) {
+#if VERSION >= VER_DELUXE
+    {
+        int slot = mPr_GetSavePlayerSlot(private_info);
+
+        if (slot >= 0) {
+            bzero(Save_Get(dlx_storage_item)[slot], sizeof(Save_Get(dlx_storage_item)[slot]));
+            Save_Get(dlx_skin_tone_locked)[slot] = FALSE;
+        }
+    }
+#endif
     bzero(private_info, sizeof(Private_c));
 
     mPr_ClearPersonalID(&private_info->player_ID);

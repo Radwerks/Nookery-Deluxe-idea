@@ -9771,7 +9771,7 @@ static void mTG_send_all_proc(Submenu* submenu, mSM_MenuInfo_c* menu_info) {
 
 /* Deluxe: set money to 99000 proc (36B) */
 static void mTG_m99000_proc(Submenu* submenu, mSM_MenuInfo_c* menu_info) {
-    submenu->item_p->item = 99000;
+    submenu->item_p->item = mPr_GetMoneyItemForAmount(99000); /* 99,000-bell bag, not item id 99000 */
     submenu->selected_item_num = 1;
     mTG_close_window(submenu, menu_info, TRUE);
 }
@@ -9806,14 +9806,14 @@ static void mTG_storage_putin_proc(Submenu* submenu, mSM_MenuInfo_c* menu_info) 
 
     /* Find free storage slot */
     for (i = 0; i < mPr_STORAGE_SLOT_COUNT; i++) {
-        if (Now_Private->storage_item[i] == EMPTY_NO) {
+        if (mPr_STORAGE_ITEM(Now_Private, i) == EMPTY_NO) {
             free_slot = i;
             break;
         }
     }
 
     if (free_slot >= 0 && item != EMPTY_NO) {
-        Now_Private->storage_item[free_slot] = item;
+        mPr_STORAGE_ITEM(Now_Private, free_slot) = item;
         mPr_SetPossessionItem(Now_Private, idx, EMPTY_NO, mPr_ITEM_COND_NORMAL);
         item_p->item = item;
         item_p->slot_no = idx;
@@ -9842,11 +9842,11 @@ static void mTG_storage_takeout_proc(Submenu* submenu, mSM_MenuInfo_c* menu_info
     }
 
     if (free_pocket >= 0 && idx < mPr_STORAGE_SLOT_COUNT) {
-        mActor_name_t item = Now_Private->storage_item[idx];
+        mActor_name_t item = mPr_STORAGE_ITEM(Now_Private, idx);
 
         if (item != EMPTY_NO) {
             mPr_SetPossessionItem(Now_Private, free_pocket, item, mPr_ITEM_COND_NORMAL);
-            Now_Private->storage_item[idx] = EMPTY_NO;
+            mPr_STORAGE_ITEM(Now_Private, idx) = EMPTY_NO;
             item_p->item = item;
             item_p->slot_no = free_pocket;
             submenu->selected_item_num = 1;
@@ -9861,7 +9861,7 @@ static void mTG_storage_takeout_proc(Submenu* submenu, mSM_MenuInfo_c* menu_info
 static int mTG_select_tag_decide_storage(Submenu* submenu, mSM_MenuInfo_c* menu_info, mTG_tag_c* tag) {
     int idx = mTG_get_table_idx(tag);
 
-    if (idx < mPr_STORAGE_SLOT_COUNT && Now_Private->storage_item[idx] != EMPTY_NO) {
+    if (idx < mPr_STORAGE_SLOT_COUNT && mPr_STORAGE_ITEM(Now_Private, idx) != EMPTY_NO) {
         return mTG_TYPE_STORAGE_TAKEOUT;
     }
 

@@ -5,6 +5,12 @@
 #include "dolphin/si.h"
 #include "dolphin/os/OSInterrupt.h"
 
+/* Not declared in aurora's dolphin/si.h; on PC these are stubs in pc_deluxe_stubs.c */
+extern u32 SIGetTypeAsync(s32 chan, void (*callback)(s32 chan, u32 type));
+extern BOOL SIGetResponse(s32 chan, void* data);
+extern BOOL SITransfer(s32 chan, void* output, u32 outputBytes, void* input, u32 inputBytes,
+                       void (*callback)(s32 chan, u32 sr, OSContext* context), OSTime delay);
+
 #define KBD_CMD_POLL 0x54000000
 #define KBD_CMD_OUT_BYTES 1
 #define KBD_CMD_IN_BYTES  8

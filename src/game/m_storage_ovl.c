@@ -63,7 +63,7 @@ static void mSO_move_Play(Submenu* submenu, mSM_MenuInfo_c* menu_info) {
 
             if (idx >= 0 && idx < mSO_TOTAL_ITEMS) {
                 if (so_ovl->mode == mSO_MODE_TAKEOUT) {
-                    mActor_name_t item = Now_Private->storage_item[idx];
+                    mActor_name_t item = mPr_STORAGE_ITEM(Now_Private, idx);
 
                     if (item != EMPTY_NO) {
                         sAdo_SysTrgStart(NA_SE_CURSOL);
@@ -180,7 +180,7 @@ static void mSO_set_page_dl(Submenu* submenu, mSM_MenuInfo_c* menu_info, GAME* g
                 break;
             }
 
-            item = Now_Private->storage_item[base_idx + i];
+            item = mPr_STORAGE_ITEM(Now_Private, base_idx + i);
             row_y = -y + 72.0f + (f32)(i * 10);
 
             if (so_ovl->cursor_idx == i) {
@@ -222,7 +222,7 @@ static void mSO_set_items(Submenu* submenu, GRAPH* graph, f32 x, f32 y, int page
             break;
         }
 
-        item = Now_Private->storage_item[base_idx + i];
+        item = mPr_STORAGE_ITEM(Now_Private, base_idx + i);
         row_y = -y + 72.0f + (f32)(i * 10);
 
         if (so_ovl->cursor_idx == i) {

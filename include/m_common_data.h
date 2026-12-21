@@ -177,7 +177,10 @@ typedef struct Save_s {
     /* 0x0242B9 */ u8 _242B9[0x242BC - 0x242B9];
     /* 0x0242BC */ u16 watered_flowers[FG_BLOCK_X_NUM * FG_BLOCK_Z_NUM][UT_Z_NUM];
     /* 0x02467C */ Kabu_price_new_c kabu_price_new; /* Deluxe half-day Stalk Market info */
-    /* 0x0246A0 */ /* end of save */
+    /* 0x0246A0 */ mActor_name_t dlx_storage_item[PLAYER_NUM][mPr_STORAGE_SLOT_COUNT]; /* Deluxe dresser/closet storage, per player */
+    /* 0x024808 */ u8 dlx_skin_tone_locked[PLAYER_NUM]; /* Deluxe: skin tone explicitly set, per player */
+    /* 0x02480C */ u8 _2480C[0x24820 - 0x2480C]; /* Save_t is 32-byte aligned */
+    /* 0x024820 */ /* end of save */
 } Save_t;
 
 /* Save_t copy size varies by version: Deluxe has extra fields at the end */

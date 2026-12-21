@@ -19,7 +19,7 @@ void mfish_tako_mv(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game) {
 
 void mfish_tako_dw(MUSEUM_FISH_PRIVATE_DATA* actor, GAME* game) {
     mfish_keyframe_c* skele;
-    Mtx* mtxp;
+    N64Mtx* mtxp;
     GRAPH* gfx;
     f32 scale;
     Gfx* dl;

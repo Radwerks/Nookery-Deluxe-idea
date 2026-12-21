@@ -184,10 +184,10 @@ static void aINM_setupAction(aINS_INSECT_ACTOR* insect, int action, GAME* game) 
 
 static void aINM_actor_move(ACTOR* actorx, GAME* game) {
     aINS_INSECT_ACTOR* insect = (aINS_INSECT_ACTOR*)actorx;
-    u32 catch_label;
+    mPlayer_label_t catch_label;
 
     catch_label = mPlib_Get_item_net_catch_label();
-    if (catch_label == (u32)actorx) {
+    if (catch_label == (mPlayer_label_t)actorx) {
         insect->alpha0 = 255;
         aINM_setupAction(insect, aINM_ACTION_LET_ESCAPE, game);
     } else if (insect->insect_flags.bit_3 == TRUE && insect->insect_flags.bit_2 == FALSE) {

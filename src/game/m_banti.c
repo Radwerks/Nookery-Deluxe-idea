@@ -730,7 +730,7 @@ extern void banti_update_acre_label_vertices(Vtx* vtx, int u_offset, int v_offse
 extern void banti_draw_acre_label(Gfx** gfx_pp, GAME_PLAY* play, int alpha) {
     GRAPH* g = play->game.graph;
     Vtx* vtx;
-    Mtx* m;
+    N64Mtx* m;
     int acre_x, acre_z;
     int row, col;
     u8 a = (u8)alpha;
@@ -740,7 +740,7 @@ extern void banti_draw_acre_label(Gfx** gfx_pp, GAME_PLAY* play, int alpha) {
     }
 
     vtx = (Vtx*)GRAPH_ALLOC_TYPE(g, Vtx, 8);
-    m = (Mtx*)GRAPH_ALLOC_TYPE(g, Mtx, 1);
+    m = (N64Mtx*)GRAPH_ALLOC_TYPE(g, N64Mtx, 1);
 
     if (vtx == NULL || m == NULL) {
         return;

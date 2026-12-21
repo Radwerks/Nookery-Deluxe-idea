@@ -527,7 +527,7 @@ static void banti_draw_time(Gfx** gfx_pp, GAME_PLAY* play, int poly_render) {
 extern void banti_pp_draw(GAME_PLAY* play) {
     GRAPH* graph;
     int poly_render;
-    Mtx* m;
+    N64Mtx* m;
     Gfx* gfx;
 
     if (banti_pp.mode == 2) {
@@ -545,7 +545,7 @@ extern void banti_pp_draw(GAME_PLAY* play) {
     graph = play->game.graph;
     poly_render = 0;
 
-    m = (Mtx*)GRAPH_ALLOC(graph, sizeof(Mtx));
+    m = (N64Mtx*)GRAPH_ALLOC(graph, sizeof(N64Mtx));
 
     if (play->submenu.process_status != mSM_PROCESS_WAIT && play->submenu.mode > 2) {
         poly_render = 1;

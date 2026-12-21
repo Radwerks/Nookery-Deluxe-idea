@@ -2035,7 +2035,6 @@ static void aSOI_ins_decide_insect(aSOI_set_data_c* set_data, aSetMgr_player_pos
     aSOI_chk_live_area_proc proc = aSOI_chk_live_area_data[i].chk_live_area_proc;
 
     if (proc == NULL) {
-      fprintf(stderr, "[DEBUG] aSOI_ins_decide_insect: NULL proc at spawn_area=%d, skipping\n", i);
       can_spawn = FALSE;
     } else {
       can_spawn = (*proc)(
@@ -2147,8 +2146,6 @@ extern int aSOI_insect_set(SET_MANAGER* set_manager, GAME_PLAY* play) {
   aSOI_insect_keep_c* keep = &set_manager->keep.insect_keep;
   int res = FALSE;
 
-  fprintf(stderr, "[DEBUG] aSOI_insect_set: bx=%d bz=%d\n",
-    set_manager->player_pos.next_bx, set_manager->player_pos.next_bz);
   if (aSOI_ins_block_check(set_manager, play) == FALSE) {
     aSOI_ins_clear_set_data(&set_data);
     aSOI_ins_make_range_data(set_manager);

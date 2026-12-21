@@ -2023,7 +2023,7 @@ static u8* mFM_GetFgItemProfile(mActor_name_t item) {
     }
 
     if (idx != -1) {
-        entry = (u8*)((u32)g_item0_kind_table + (u32)(idx << 2));
+        entry = g_item0_kind_table + (idx << 2);
     }
 
     return entry;
@@ -2314,7 +2314,7 @@ extern void mFM_god_hand(GAME_PLAY* play) {
         return;
     }
 
-    cursor = (s16*)play->_20A8;
+    cursor = (s16*)(intptr_t)play->_20A8; /* never set on PC (always 0) */
     if (cursor == NULL) {
         return;
     }

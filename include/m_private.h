@@ -271,10 +271,9 @@ struct private_s {
     /* 0x2418 */ u32 shopping_card_spend_sum;
     /* 0x241C */ u8 unused_241C[36];
 
-#if VERSION >= VER_DELUXE
-    /* 0x2440 */ mActor_name_t storage_item[mPr_STORAGE_SLOT_COUNT]; /* dresser/closet storage items (Deluxe) */
-    /* Deluxe */ BOOL skin_tone_locked; /* whether skin tone has been explicitly set */
-#endif
+    /* PC port: Deluxe's per-player storage_item[] and skin_tone_locked live at the end of
+     * Save_t (dlx_storage_item / dlx_skin_tone_locked) so Private_c keeps the GameCube save
+     * layout. Use mPr_STORAGE_ITEM() / mPr_SKIN_TONE_LOCKED() to reach them. */
 };
 
 extern void mPr_ClearPlayerName(u8* buf);
@@ -350,6 +349,10 @@ extern u32 mPr_GetAmountForMoneyItem(mActor_name_t item);
 extern int mPr_GivePossessionBells(u32 amount);
 #endif
 #if VERSION >= VER_DELUXE
+extern mActor_name_t* mPr_GetStorageItems(Private_c* priv);
+extern u8* mPr_GetSkinToneLockedP(Private_c* priv);
+#define mPr_STORAGE_ITEM(priv, idx) (mPr_GetStorageItems(priv)[(idx)])
+#define mPr_SKIN_TONE_LOCKED(priv) (*mPr_GetSkinToneLockedP(priv))
 extern void mPr_ResetShoppingCardSpendSum(void);
 extern u32 mPr_GetPossessionBells(void);
 extern u32 mPr_GetFreeSpaceForBells(void);

@@ -3753,14 +3753,6 @@ static void Player_actor_Init_ScrollDemo_forWade_snowball(ACTOR* actorx) {
     Player_actor_request_main_wade_snowball_all(gamePT, player->request_wade_dir, &player->snowball_dist,
                                                 mPlayer_REQUEST_PRIORITY_2);
     mPlib_strength_request_main_wade_snowball_priority(gamePT);
-
-#if VERSION >= VER_DELUXE
-    /* Free camera mode: skip scroll demo entirely, let the player walk freely across acres */
-    if (mCD_FREE_CAMERA_MODE) {
-        return FALSE;
-    }
-#endif
-
 }
 
 static int Player_actor_Set_ScrollDemo_forWade(ACTOR* actorx, GAME* game, int npc_check_flag) {
@@ -8187,7 +8179,7 @@ static int Player_actor_Set_player_sunburn_rankdown(ACTOR* actorx) {
 
 #if VERSION >= VER_DELUXE
     /* Skin tone locked by player selection — don't decay */
-    if (Now_Private->skin_tone_locked) {
+    if (mPr_SKIN_TONE_LOCKED(Now_Private)) {
         player->player_sunburn_rankdown = FALSE;
         return FALSE;
     }
@@ -8230,7 +8222,7 @@ static int Player_actor_Set_player_sunburn_rankup(ACTOR* actorx) {
 
 #if VERSION >= VER_DELUXE
     /* Skin tone locked by player selection — don't tan */
-    if (Now_Private->skin_tone_locked) {
+    if (mPr_SKIN_TONE_LOCKED(Now_Private)) {
         player->player_sunburn_rankup = FALSE;
         return FALSE;
     }

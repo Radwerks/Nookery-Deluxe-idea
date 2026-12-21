@@ -406,10 +406,10 @@ static void aMNM_actor_draw_with_anime(ACTOR* actor, GAME* game) {
     MONUMENT_ACTOR* monument = (MONUMENT_ACTOR*)actor;
     cKF_SkeletonInfo_R_c* keyframe = &monument->keyframe;
     GRAPH* g = game->graph;
-    Mtx* m;
+    N64Mtx* m;
     cKF_draw_callback before_cb;
 
-    m = GRAPH_ALLOC_TYPE(g, Mtx, keyframe->skeleton->num_shown_joints);
+    m = GRAPH_ALLOC_TYPE(g, N64Mtx, keyframe->skeleton->num_shown_joints);
     if (m == NULL) {
         return;
     }

@@ -280,7 +280,7 @@ static int mEL_CheckLookAtBlock(xyz_t pos) {
  * @param effect Pointer to the effect.
  * @return TRUE if the effect should die, FALSE otherwise.
  */
-static int eEC_ShouldEffectDie(eEC_Effect_c* effect) {
+static int eEC_DLX_ShouldEffectDie(eEC_Effect_c* effect) { /* renamed: Nookery has a global eEC_ShouldEffectDie */
     if (effect->state == eEC_STATE_FINISHED && effect->timer <= 0) {
         return TRUE;
     }

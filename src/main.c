@@ -29,7 +29,14 @@ int ScreenWidth = SCREEN_WIDTH;
 int ScreenHeight = SCREEN_HEIGHT;
 
 #if VERSION >= VER_DELUXE
+#ifdef TARGET_PC
+/* Nookery applies widescreen in its renderer (video settings), so Deluxe's
+ * in-game widescreen math stays off; otherwise text and transitions would be
+ * widened twice. */
+u8 widescreen_enabled = 0;
+#else
 u8 widescreen_enabled = 1; /* Deluxe: widescreen on by default */
+#endif
 #endif
 
 extern void mainproc(void* val) {

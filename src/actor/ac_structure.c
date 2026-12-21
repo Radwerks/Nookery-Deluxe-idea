@@ -89,17 +89,17 @@ extern void aSTR_heli_se_ctrl(STRUCTURE_CONTROL_ACTOR* structure) {
 
     switch (structure->_174) {
         case 1:
-            sAdo_OngenPos((u32)actorx, 0x60, &heli_pos);
+            sAdo_OngenPos((JaudioObjectId)actorx, 0x60, &heli_pos);
             break;
         case 2:
-            sAdo_OngenPos((u32)actorx, 0x60, &heli_pos);
+            sAdo_OngenPos((JaudioObjectId)actorx, 0x60, &heli_pos);
             if (heli_pos.y > 0.0f) {
                 heli_pos.y -= 2.0f;
             }
             break;
         case 3:
             heli_pos.y += 2.0f;
-            sAdo_OngenPos((u32)actorx, 0x60, &heli_pos);
+            sAdo_OngenPos((JaudioObjectId)actorx, 0x60, &heli_pos);
             if (heli_pos.y > 400.0f) {
                 structure->_174 = 0;
             }

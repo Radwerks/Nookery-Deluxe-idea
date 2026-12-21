@@ -91,7 +91,7 @@ static void mST_move_Play(Submenu* submenu, mSM_MenuInfo_c* menu_info) {
         /* Confirm current selection */
         if (cursor >= 0 && cursor < mST_TONE_NUM && Now_Private != NULL) {
             Now_Private->sunburn.rank = mST_rank_values[cursor];
-            Now_Private->skin_tone_locked = TRUE;
+            mPr_SKIN_TONE_LOCKED(Now_Private) = TRUE;
             mPlib_Set_change_color_request();
         }
         (*submenu->overlay->move_chg_base_proc)(menu_info, mSM_MOVE_OUT_TOP);

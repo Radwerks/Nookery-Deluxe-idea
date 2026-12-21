@@ -524,7 +524,7 @@ static void aIKN_avoid(ACTOR* actorx, GAME* game) {
         aIKN_setupAction(insect, aIKN_ACTION_INTO_SHELL, game);
     } else {
         aIKN_calc_direction_angl(insect);
-        sAdo_OngenPos((u32)actorx, 0x63, &actorx->world.position);
+        sAdo_OngenPos((JaudioObjectId)actorx, 0x63, &actorx->world.position);
     }
 }
 
@@ -576,7 +576,7 @@ static void aIKN_move(ACTOR* actorx, GAME* game) {
     aINS_INSECT_ACTOR* insect = (aINS_INSECT_ACTOR*)actorx;
 
     aIKN_anime_proc(insect);
-    sAdo_OngenPos((u32)actorx, 0x63, &actorx->world.position);
+    sAdo_OngenPos((JaudioObjectId)actorx, 0x63, &actorx->world.position);
 
     if (aIKN_chk_patience(insect, game) == TRUE) {
         aIKN_set_avoid_player_angl(insect, game, 0);
@@ -621,7 +621,7 @@ static void aIKN_dug(ACTOR* actorx, GAME* game) {
         aIKN_SHELL_TIMER(insect) = 6.0f;
     }
 
-    sAdo_OngenPos((u32)actorx, 0x63, &actorx->world.position);
+    sAdo_OngenPos((JaudioObjectId)actorx, 0x63, &actorx->world.position);
 
     insect->timer--;
     if (insect->timer <= 0) {
@@ -722,7 +722,7 @@ static void aIKN_dive(ACTOR* actorx, GAME* game) {
     } else {
         /* Gradually descend */
         actorx->shape_info.rotation.x = atans_table(actorx->speed, -actorx->position_speed.y);
-        sAdo_OngenPos((u32)actorx, 0x63, &actorx->world.position);
+        sAdo_OngenPos((JaudioObjectId)actorx, 0x63, &actorx->world.position);
     }
 }
 
@@ -919,7 +919,7 @@ static void aIKN_dug_init(aINS_INSECT_ACTOR* insect, GAME* game) {
     ACTOR* actorx = &insect->tools_actor.actor_class;
 
     aIKN_set_mud_effect(actorx, game);
-    sAdo_OngenPos((u32)actorx, 0x477, &actorx->world.position);
+    sAdo_OngenPos((JaudioObjectId)actorx, 0x477, &actorx->world.position);
     insect->timer = (int)(RANDOM_F(60.0f) + 30.0f);
     insect->tools_actor.actor_class.speed = 0.0f;
     insect->target_speed = 0.0f;
@@ -1132,10 +1132,10 @@ static void aIKN_setupAction(aINS_INSECT_ACTOR* insect, int action, GAME* game) 
  */
 static void aIKN_actor_move(ACTOR* actorx, GAME* game) {
     aINS_INSECT_ACTOR* insect = (aINS_INSECT_ACTOR*)actorx;
-    u32 catch_label;
+    mPlayer_label_t catch_label;
 
     catch_label = mPlib_Get_item_net_catch_label();
-    if (catch_label == (u32)actorx) {
+    if (catch_label == (mPlayer_label_t)actorx) {
         insect->alpha0 = 255;
         aIKN_setupAction(insect, aIKN_ACTION_LET_ESCAPE, game);
     } else if (insect->insect_flags.bit_3 == TRUE && insect->insect_flags.bit_2 == FALSE) {

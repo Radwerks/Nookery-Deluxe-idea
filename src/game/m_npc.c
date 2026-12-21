@@ -7540,23 +7540,23 @@ extern int mNpc_GetSpecies(ACTOR* actor) {
     return (u8)race;
 }
 
-extern int mNpc_GetAnimalMemoryForPID(Animal_c* animal, PersonalID_c* pid) {
+extern Anmmem_c* mNpc_GetAnimalMemoryForPID(Animal_c* animal, PersonalID_c* pid) {
     int idx;
 
     if (animal == NULL) {
-        return 0;
+        return NULL;
     }
 
     if (pid == NULL) {
-        return 0;
+        return NULL;
     }
 
     idx = mNpc_GetAnimalMemoryIdx(pid, animal->memories, ANIMAL_MEMORY_NUM);
     if (idx == -1) {
-        return 0;
+        return NULL;
     }
 
-    return (int)(animal->memories + idx);
+    return animal->memories + idx;
 }
 
 extern int mNpc_SetPresentSong(Animal_c* animal, PersonalID_c* pid, u16 item) {

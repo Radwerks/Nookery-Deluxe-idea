@@ -80,9 +80,24 @@ void mHm_UpdateCottageVersion_V0_V1(mHm_cottage_c* cottage) {
     (void)cottage;
 }
 
-/* dolphin/si: serial interface response (GC hardware). */
+/* dolphin/si: there is no GameCube serial bus on PC. The Deluxe GameCube-keyboard
+ * driver (KBDXfer.c) probes for a keyboard; never reporting one keeps it disabled. */
 BOOL SIGetResponse(s32 chan, void* data) {
     (void)chan; (void)data;
+    return FALSE;
+}
+
+typedef void (*pc_SITypeAndStatusCallback)(s32 chan, u32 type);
+typedef void (*pc_SICallback)(s32 chan, u32 sr, void* context);
+
+u32 SIGetTypeAsync(s32 chan, pc_SITypeAndStatusCallback callback) {
+    (void)chan; (void)callback;
+    return 0x08; /* SI_ERROR_NO_RESPONSE */
+}
+
+BOOL SITransfer(s32 chan, void* output, u32 outputBytes, void* input, u32 inputBytes, pc_SICallback callback,
+                s64 delay) {
+    (void)chan; (void)output; (void)outputBytes; (void)input; (void)inputBytes; (void)callback; (void)delay;
     return FALSE;
 }
 
@@ -123,18 +138,8 @@ cKF_Skeleton_R_c* model_skeleton[256] = {0};
 /* npc_md_table: model data index table. Zero entries map to model 0. */
 u16 npc_md_table[512] = {0};
 
-/* --- Display list sub-address symbols (diary/score overlay) --- */
-
-/* These are VER_GAFU01_00/VER_DELUXE offset-based symbols from the
- * kei_hyouji and onp_hyouji2 model data.  The NTSC-U (GAFE01_00)
- * variants are defined in dia_hyouji.c; these PAL/Deluxe variants
- * need separate stubs. */
-Gfx kei_win_b2_model_1_data_407600[]      = { gsSPEndDisplayList() };
-Gfx kei_win_amojiT_model_1_data_407680[]  = { gsSPEndDisplayList() };
-Gfx onp_win_rmoji_model_1_data_4A4020[]   = { gsSPEndDisplayList() };
-
-/* --- Logo model (ac_animal_logo.c, PAL/Deluxe copyright screen) --- */
-Gfx logo_nin_copyT_model[] = { gsSPEndDisplayList() };
+/* Diary/music-score/copyright display lists: Deluxe uses the US versions from the disc
+ * (see m_diary_ovl.c, m_mscore_ovl.c, ac_animal_logo.c), so no stubs are needed. */
 
 /* aEVD_act_follow, aEVD_backup_from_player, aEVD_teleport_to_player,
  * aEVD_draw_monument_outline: now defined in ac_ev_dokutu_talk.c_inc

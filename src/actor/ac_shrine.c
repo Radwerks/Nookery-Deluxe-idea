@@ -181,11 +181,11 @@ extern void aSHR_actor_draw_jp(ACTOR* actorx, GAME* game) {
     SHRINE_ACTOR* shrine = (SHRINE_ACTOR*)actorx;
     cKF_SkeletonInfo_R_c* keyframe = &shrine->structure_class.keyframe;
     GRAPH* graph = game->graph;
-    Mtx* mtx;
+    N64Mtx* mtx;
 
     _texture_z_light_fog_prim_npc(graph);
 
-    mtx = GRAPH_ALLOC_TYPE(graph, Mtx, keyframe->skeleton->num_shown_joints);
+    mtx = GRAPH_ALLOC_TYPE(graph, N64Mtx, keyframe->skeleton->num_shown_joints);
     if (mtx != NULL) {
         u16* pal = (*Common_Get(clip).structure_clip->get_pal_segment_proc)(aSTR_PAL_SHRINE);
 

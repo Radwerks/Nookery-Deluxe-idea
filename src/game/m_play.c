@@ -539,13 +539,7 @@ static void Game_play_move_fbdemo_not_move(GAME* game) {
         game->doing_point = 9;
         game->doing_point = 0;
         game->doing_point_specific = 0x90;
-#if VERSION >= VER_DELUXE
-        osSyncPrintf("[HA]\n");
-#endif
         Actor_info_call_actor(play, &play->actor_info);
-#if VERSION >= VER_DELUXE
-        osSyncPrintf("[HB]\n");
-#endif
         game->doing_point = 0;
         game->doing_point_specific = 0x91;
         game->doing_point = 1;
@@ -587,22 +581,13 @@ static void Game_play_move(GAME* game) {
 
     if (!pause) {
         game->doing_point = 1;
-#if VERSION >= VER_DELUXE
-        osSyncPrintf("[HB1]\n");
-#endif
         Game_play_fbdemo_wipe_proc(play);
         game->doing_point = 2;
         Game_play_fbdemo_proc(play);
         game->doing_point = 3;
 
         if (play->fb_mode != FBDEMO_MODE_MOVE) {
-#if VERSION >= VER_DELUXE
-            osSyncPrintf("[HB2]\n");
-#endif
             Game_play_move_fbdemo_not_move(game);
-#if VERSION >= VER_DELUXE
-            osSyncPrintf("[HB3]\n");
-#endif
         }
     }
 
@@ -611,13 +596,7 @@ static void Game_play_move(GAME* game) {
         game->doing_point = 0;
         game->doing_point_specific = 0x92;
         game->doing_point = 1;
-#if VERSION >= VER_DELUXE
-        osSyncPrintf("[HB4]\n");
-#endif
         Game_play_camera_proc(play);
-#if VERSION >= VER_DELUXE
-        osSyncPrintf("[HB5]\n");
-#endif
         game->doing_point = 2;
         mPO_business_proc(play);
         game->doing_point = 3;
@@ -848,19 +827,6 @@ static void Game_play_draw(GAME_PLAY* play) {
 
     DisplayList_initialize(graph, fill_r, fill_g, fill_b, &play->game);
 
-#if VERSION >= VER_DELUXE
-    {
-        static int draw_frame = 0;
-        draw_frame++;
-        if ((draw_frame % 60) == 0) {
-            osSyncPrintf("[DRAW] f=%d eye=(%.0f,%.0f,%.0f) ctr=(%.0f,%.0f,%.0f) wipe=%d fade=%d fbm=%d\n",
-                draw_frame,
-                play->view.eye.x, play->view.eye.y, play->view.eye.z,
-                play->view.center.x, play->view.center.y, play->view.center.z,
-                play->fb_wipe_mode, play->fb_fade_type, play->fb_mode);
-        }
-    }
-#endif
 
     if ((GETREG(HREG, 80) != 10) || (GETREG(HREG, 82) != 0)) {
         setupFog(play, graph);
