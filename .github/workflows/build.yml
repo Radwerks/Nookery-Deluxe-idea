@@ -1,0 +1,87 @@
+name: Build
+
+on:
+  push:
+    paths-ignore:
+      - '*.md'
+      - '*LICENSE'
+      - 'docs/**'
+      - 'config/**'
+      - 'configure.py'
+      - 'orig/**'
+      - 'tools/**'
+  workflow_dispatch:
+  pull_request:
+    paths-ignore:
+      - '*.md'
+      - '*LICENSE'
+      - 'docs/**'
+      - 'config/**'
+      - 'configure.py'
+      - 'orig/**'
+      - 'tools/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  SCCACHE_GHA_ENABLED: "true"
+  RUSTC_WRAPPER: "sccache"
+
+jobs:
+  build-windows:
+    name: Build Windows (MSVC ${{matrix.arch}})
+    runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            msvc_arch: x64
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Enable Visual Studio environment
+        uses: TheMrMilchmann/setup-msvc-dev@v4
+        with:
+          arch: ${{matrix.msvc_arch}}
+
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Configure CMake
+        run: cmake --preset x-windows-ci
+
+      - name: Build
+        run: cmake --build --preset x-windows-ci
+
+      - name: Package
+        working-directory: build/install
+        run: 7z a -tzip ../Nookery-${{env.APP_VERSION}}-windows-${{matrix.arch}}.zip * '-x!debug.7z' '-xr!*.pdb'
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/Nookery-*.zip
+          archive: false
+          if-no-files-found: error
+
+      - name: Rename debug symbols
+        working-directory: build/install
+        run: mv debug.7z debug-Nookery-${{env.APP_VERSION}}-windows-${{matrix.arch}}.7z
+
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/install/debug-Nookery-*.7z
+          archive: false
+          if-no-files-found: error
